@@ -1,0 +1,10 @@
+---
+const { h, p, steps = [], faq = [] } = Astro.props;
+const ld = faq.length ? JSON.stringify({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(([q, a]: string[]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }) : "";
+---
+<section class="seo">
+  <h2>{h}</h2><p>{p}</p>
+  {steps.length > 0 && <ol>{steps.map((s: string) => <li>{s}</li>)}</ol>}
+  {faq.map(([q, a]: string[]) => <details><summary>{q}</summary><p>{a}</p></details>)}
+  {ld && <script type="application/ld+json" is:inline set:html={ld}></script>}
+</section>

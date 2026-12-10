@@ -1,0 +1,9 @@
+---
+import Base from "../layouts/Base.astro";
+import SplitTool from "../components/SplitTool.astro";
+---
+<Base title="Delete pages from a PDF, free and private | Zehnix-PDF" description="Remove unwanted pages from a PDF in your browser. Nothing is uploaded." path="/delete-pdf-pages" narrow>
+<main class="tool" id="main">
+  <SplitTool mode="delete" title="Delete PDF pages" lede="Tap the pages you do not want and download the rest." h="Remove pages from a PDF" p="Tap the pages to remove, then download a clean PDF. Everything runs on your device." steps={["Choose your PDF.","Tap the pages to delete.","Tap Split and download."]} faq={[['Is my PDF uploaded?', 'No. Splitting runs in your browser. The file never leaves your device.'], ['Can I split a password-protected PDF?', 'Remove the password first, then split it.']]} />
+</main>
+</Base>

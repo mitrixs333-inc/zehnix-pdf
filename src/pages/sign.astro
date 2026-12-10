@@ -1,0 +1,472 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="Sign a PDF online, free and private | Zehnix-PDF" description="Draw, upload or type your signature, clean up the background and place it on a PDF in your browser. Nothing is uploaded." path="/sign" narrow>
+<main class="tool" id="main">
+  <ToolHead title="Sign PDF" lede="Draw, upload or type your signature, tap where it goes, save." />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+
+    <div class="card sub">
+      <b>1. Create your signature</b>
+      <div class="tabs" role="tablist" aria-label="Signature method">
+        <button class="tab" type="button" role="tab" id="t-draw" aria-selected="true">Draw</button>
+        <button class="tab" type="button" role="tab" id="t-up" aria-selected="false">Upload image</button>
+        <button class="tab" type="button" role="tab" id="t-type" aria-selected="false">Type</button>
+        <button class="tab" type="button" role="tab" id="t-date" aria-selected="false">Today's date</button>
+      </div>
+
+      <div id="p-draw">
+        <button id="open-pad" class="btn pri sm" type="button">Open big drawing pad</button>
+      </div>
+
+      <div id="p-up" hidden>
+        <div class="row">
+          <input id="sig-up" type="file" accept="image/*" hidden />
+          <button id="pick-sig" class="btn sm" type="button">Choose signature photo</button>
+        </div>
+        <div id="up-opts" hidden>
+          <label class="field">Remove paper background
+            <input id="bg-cut" type="range" min="0" max="100" value="45" />
+          </label>
+          <label class="check"><input id="pure-ink" type="checkbox" checked />Darken ink to pure black</label>
+        </div>
+      </div>
+
+      <div id="p-type" hidden>
+        <label class="field">Your name<input id="sig-txt" type="text" placeholder="e.g. Ali Raza" maxlength="50" autocomplete="off" /></label>
+        <label class="field">Style
+          <select id="sig-font">
+            <option value="italic 600 72px Georgia, 'Times New Roman', serif">Classic italic</option>
+            <option value="700 68px Georgia, 'Times New Roman', serif">Bold serif</option>
+            <option value="600 64px system-ui, -apple-system, sans-serif">Clean sans</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="p-date" hidden>
+        <p class="mut" style="margin:0">Uses today's date so you can stamp it next to your signature.</p>
+      </div>
+
+      <div id="sig-box" class="chk-bg" hidden>
+        <img id="sig-pv" alt="Active signature preview" />
+      </div>
+      <label class="check"><input id="rem" type="checkbox" />Remember this signature on this device</label>
+    </div>
+
+    <div class="card sub">
+      <b>2. Place and resize on page</b>
+      <div class="row">
+        <button id="prev" class="btn sm" type="button">Previous</button>
+        <span id="pg"></span>
+        <button id="next" class="btn sm" type="button">Next</button>
+        <button id="zoom" class="btn sm" type="button" aria-pressed="false">Zoom 2×</button>
+        <button id="rm" class="btn sm" type="button">Remove here</button>
+      </div>
+      <div class="row">
+        <span>Size:</span>
+        <button id="sz-down" class="btn sm" type="button" aria-label="Smaller">−</button>
+        <button id="sz-s" class="btn sm" type="button">S</button>
+        <button id="sz-m" class="btn sm" type="button">M</button>
+        <button id="sz-l" class="btn sm" type="button">L</button>
+        <button id="sz-up" class="btn sm" type="button" aria-label="Larger">+</button>
+        <label class="check" style="margin-left:.25rem"><input id="lock-ar" type="checkbox" checked />Keep aspect ratio</label>
+      </div>
+      <div class="pv-wrap">
+        <div id="pv" class="pv">
+          <canvas id="view" aria-label="Page preview. Tap to place the signature."></canvas>
+          <div id="mark" class="mark" hidden>
+            <img id="mark-img" alt="" />
+            <div id="mark-h" class="mark-h" aria-label="Drag to resize"></div>
+          </div>
+        </div>
+      </div>
+      <p class="note" style="margin:0">Tap the page to place, drag the signature to move it, or drag its yellow corner to resize.</p>
+    </div>
+
+    <p class="note">A drawn or uploaded signature is an image, not a certified cryptographic signature.</p>
+    <div class="actions">
+      <p id="sum" aria-live="polite"></p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="go" class="btn pri" type="button">Save signed PDF</button>
+    </div>
+  </section>
+  <Seo h="Sign a PDF without uploading it" p="Draw on a large pad, upload a photo of your signature with automatic white-background cleanup, or type your name. Everything stays on your device." steps={["Choose your PDF.","Draw, upload, or type your signature.","Tap the page to place it, drag to adjust, then save."]} faq={[["Can I remove the white paper background from a photo?","Yes. Upload a photo of your signature on white paper and adjust the Background cleanup slider."],["Is this a legal digital signature?","It adds your signature as an image, like signing on paper. It is not a certificate-based signature."]]} />
+</main>
+
+<dialog id="pad-dlg" class="sig-dlg" aria-label="Draw your signature">
+  <div class="sub" style="margin:0">
+    <div class="row" style="justify-content:space-between;margin:0">
+      <b>Draw your signature</b>
+      <div class="swatches" role="group" aria-label="Ink color">
+        <button class="swatch" type="button" data-col="#111111" style="background:#111111" aria-label="Black ink" aria-pressed="true"></button>
+        <button class="swatch" type="button" data-col="#101a4d" style="background:#101a4d" aria-label="Navy ink" aria-pressed="false"></button>
+        <button class="swatch" type="button" data-col="#1d4ed8" style="background:#1d4ed8" aria-label="Blue ink" aria-pressed="false"></button>
+      </div>
+    </div>
+    <canvas id="pad" width="900" height="360" aria-label="Large signature pad"></canvas>
+    <div class="row" style="justify-content:space-between;margin:0">
+      <span class="row" style="margin:0">
+        <button id="undo-s" class="btn sm" type="button">Undo</button>
+        <button id="clr" class="btn sm" type="button">Clear</button>
+        <select id="pen-w" aria-label="Pen thickness" style="width:auto;min-height:44px">
+          <option value="3">Thin</option>
+          <option value="5" selected>Medium</option>
+          <option value="8">Bold</option>
+        </select>
+      </span>
+      <span class="row" style="margin:0">
+        <button id="cancel-pad" class="btn sm" type="button">Cancel</button>
+        <button id="use-pad" class="btn pri sm" type="button">Use signature</button>
+      </span>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { PDFDocument, degrees } from "pdf-lib";
+  import { openPdf } from "../scripts/pdfjs";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+
+  const MAX = cap(100);
+  const REM_KEY = "zehnix-pdf-saved-sig";
+  type Stamp = { url: string; bytes: Uint8Array; w: number; h: number };
+  type Place = { x: number; y: number; wPct: number; hPct: number; stamp: Stamp };
+  type Stroke = { pts: [number, number][]; col: string; w: number };
+
+  let pdfBytes: ArrayBuffer | null = null, doc: any = null, base = "document", cur = 1, n = 1;
+  let activeStamp: Stamp | null = null;
+  let upImg: ImageBitmap | null = null;
+  let strokes: Stroke[] = [], inkCol = "#111111";
+  const place = new Map<number, Place>();
+  const err = (m = "") => ($("err").textContent = m);
+
+  // --- Helpers to turn any canvas into a tight PNG Stamp ---
+  async function canvasToStamp(c: HTMLCanvasElement): Promise<Stamp | null> {
+    const x = c.getContext("2d")!;
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y++) {
+      for (let i = 0; i < c.width; i++) {
+        if (d[(y * c.width + i) * 4 + 3] > 8) {
+          if (i < x0) x0 = i; if (i > x1) x1 = i;
+          if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 < 0) return null;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    const out = document.createElement("canvas");
+    out.width = w; out.height = h;
+    out.getContext("2d")!.drawImage(c, x0, y0, w, h, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((r) => out.toBlob(r, "image/png"));
+    if (!blob) return null;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const url = out.toDataURL("image/png");
+    return { url, bytes, w, h };
+  }
+
+  function setStamp(s: Stamp | null) {
+    activeStamp = s;
+    const box = $("sig-box"), pv = $("sig-pv") as HTMLImageElement;
+    if (s) {
+      box.hidden = false;
+      pv.src = s.url;
+      if (($("rem") as HTMLInputElement).checked) {
+        try { localStorage.setItem(REM_KEY, s.url); } catch {}
+      }
+    } else {
+      box.hidden = true;
+      pv.removeAttribute("src");
+    }
+    syncSum();
+  }
+
+  // --- Tabs ---
+  const tabs = [["t-draw", "p-draw"], ["t-up", "p-up"], ["t-type", "p-type"], ["t-date", "p-date"]];
+  function selectTab(tid: string) {
+    tabs.forEach(([t, p]) => {
+      const on = t === tid;
+      $(t).setAttribute("aria-selected", String(on));
+      $(p).hidden = !on;
+    });
+    if (tid === "t-date") makeDateStamp();
+    if (tid === "t-type" && ($("sig-txt") as HTMLInputElement).value.trim()) makeTextStamp();
+  }
+  tabs.forEach(([t]) => ($(t).onclick = () => selectTab(t)));
+
+  // --- Big Drawing Pad Modal ---
+  const dlg = $("pad-dlg") as HTMLDialogElement, pad = $("pad") as HTMLCanvasElement, px = pad.getContext("2d")!;
+  function redrawPad() {
+    px.clearRect(0, 0, pad.width, pad.height);
+    px.lineCap = "round"; px.lineJoin = "round";
+    for (const s of strokes) {
+      if (!s.pts.length) continue;
+      px.strokeStyle = s.col; px.lineWidth = s.w;
+      px.beginPath();
+      px.moveTo(s.pts[0][0], s.pts[0][1]);
+      if (s.pts.length === 1) px.lineTo(s.pts[0][0] + 0.01, s.pts[0][1]);
+      else for (let i = 1; i < s.pts.length; i++) px.lineTo(s.pts[i][0], s.pts[i][1]);
+      px.stroke();
+    }
+  }
+  let drawing = false, curStroke: Stroke | null = null;
+  const pt = (e: PointerEvent): [number, number] => {
+    const r = pad.getBoundingClientRect();
+    return [((e.clientX - r.left) * pad.width) / r.width, ((e.clientY - r.top) * pad.height) / r.height];
+  };
+  pad.onpointerdown = (e) => {
+    drawing = true; pad.setPointerCapture(e.pointerId);
+    curStroke = { pts: [pt(e)], col: inkCol, w: +($("pen-w") as HTMLSelectElement).value };
+    strokes.push(curStroke); redrawPad();
+  };
+  pad.onpointermove = (e) => { if (!drawing || !curStroke) return; curStroke.pts.push(pt(e)); redrawPad(); };
+  pad.onpointerup = pad.onpointercancel = () => { drawing = false; curStroke = null; };
+  document.querySelectorAll<HTMLButtonElement>(".swatch").forEach((b) => {
+    b.onclick = () => {
+      inkCol = b.dataset.col!;
+      document.querySelectorAll(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    };
+  });
+  $("undo-s").onclick = () => { strokes.pop(); redrawPad(); };
+  $("clr").onclick = () => { strokes = []; redrawPad(); };
+  $("open-pad").onclick = () => { dlg.showModal(); redrawPad(); };
+  $("cancel-pad").onclick = () => dlg.close();
+  $("use-pad").onclick = async () => {
+    const s = await canvasToStamp(pad);
+    if (!s) return err("Draw your signature before saving.");
+    err(); setStamp(s); dlg.close();
+  };
+
+  // --- Upload + Easy Background Removal ---
+  async function processUpload() {
+    if (!upImg) return;
+    const k = Math.min(1, 900 / Math.max(upImg.width, upImg.height));
+    const w = Math.max(1, Math.round(upImg.width * k)), h = Math.max(1, Math.round(upImg.height * k));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d")!;
+    x.drawImage(upImg, 0, 0, w, h);
+    const cutVal = +($("bg-cut") as HTMLInputElement).value;
+    const pureInk = ($("pure-ink") as HTMLInputElement).checked;
+    if (cutVal > 0 || pureInk) {
+      const imgData = x.getImageData(0, 0, w, h), d = imgData.data;
+      const thresh = 252 - cutVal * 1.25; // 252 down to ~127
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 10) continue;
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (cutVal > 0) {
+          if (lum >= thresh) { d[i + 3] = 0; continue; }
+          if (lum > thresh - 28) d[i + 3] = Math.round(d[i + 3] * ((thresh - lum) / 28));
+        }
+        if (pureInk) { d[i] = 17; d[i + 1] = 17; d[i + 2] = 17; }
+      }
+      x.putImageData(imgData, 0, 0);
+    }
+    const s = await canvasToStamp(c);
+    if (s) { err(); setStamp(s); }
+    else err("The background removal hid everything. Lower the slider.");
+  }
+  $("pick-sig").onclick = () => $("sig-up").click();
+  $("sig-up").onchange = async () => {
+    const f = ($("sig-up") as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try { upImg?.close(); upImg = await createImageBitmap(f); $("up-opts").hidden = false; await processUpload(); }
+    catch { err("Could not read that image."); }
+  };
+  $("bg-cut").oninput = processUpload;
+  $("pure-ink").onchange = processUpload;
+
+  // --- Type Signature & Today's Date ---
+  async function makeTextStamp() {
+    const txt = ($("sig-txt") as HTMLInputElement).value.trim();
+    if (!txt) return setStamp(null);
+    const c = document.createElement("canvas"); c.width = 900; c.height = 180;
+    const x = c.getContext("2d")!;
+    x.font = ($("sig-font") as HTMLSelectElement).value;
+    x.fillStyle = "#101a4d"; x.textBaseline = "middle";
+    x.fillText(txt, 24, 90);
+    setStamp(await canvasToStamp(c));
+  }
+  $("sig-txt").oninput = makeTextStamp;
+  $("sig-font").onchange = makeTextStamp;
+
+  async function makeDateStamp() {
+    const txt = new Date().toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+    const c = document.createElement("canvas"); c.width = 420; c.height = 90;
+    const x = c.getContext("2d")!;
+    x.font = "600 38px system-ui, -apple-system, sans-serif";
+    x.fillStyle = "#111111"; x.textBaseline = "middle";
+    x.fillText(txt, 16, 45);
+    setStamp(await canvasToStamp(c));
+  }
+
+  // --- Remember signature ---
+  $("rem").onchange = () => {
+    const on = ($("rem") as HTMLInputElement).checked;
+    try {
+      if (on && activeStamp) localStorage.setItem(REM_KEY, activeStamp.url);
+      else if (!on) localStorage.removeItem(REM_KEY);
+    } catch {}
+  };
+  (async () => {
+    try {
+      const saved = localStorage.getItem(REM_KEY);
+      if (!saved) return;
+      ($("rem") as HTMLInputElement).checked = true;
+      const res = await fetch(saved), blob = await res.blob();
+      const bmp = await createImageBitmap(blob);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      setStamp({ url: saved, bytes, w: bmp.width, h: bmp.height });
+      bmp.close();
+    } catch {}
+  })();
+
+  // --- Placement, Dragging & Resizing on PDF ---
+  function syncSum() {
+    $("sum").textContent = place.size ? `Placed on ${place.size} page${place.size === 1 ? "" : "s"}` : "Tap the page preview to place your signature.";
+    ($("go") as HTMLButtonElement).disabled = !place.size;
+  }
+
+  function renderMark() {
+    const m = $("mark"), img = $("mark-img") as HTMLImageElement, p = place.get(cur);
+    if (!p) { m.hidden = true; syncSum(); return; }
+    m.hidden = false;
+    img.src = p.stamp.url;
+    m.style.left = p.x * 100 + "%";
+    m.style.top = p.y * 100 + "%";
+    m.style.width = p.wPct + "%";
+    const pv = $("pv").getBoundingClientRect();
+    if (pv.width && pv.height) {
+      if (p.hPct) m.style.height = p.hPct + "%";
+      else {
+        const pxW = (p.wPct / 100) * pv.width, pxH = (pxW * p.stamp.h) / p.stamp.w;
+        m.style.height = (pxH / pv.height) * 100 + "%";
+      }
+    }
+    syncSum();
+  }
+
+  async function show() {
+    const page = await doc.getPage(cur), v0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 900 / v0.width });
+    const c = $("view") as HTMLCanvasElement; c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise; page.cleanup();
+    $("pg").textContent = `Page ${cur} of ${n}`;
+    ($("prev") as HTMLButtonElement).disabled = cur === 1; ($("next") as HTMLButtonElement).disabled = cur === n;
+    renderMark();
+  }
+
+  $("view").onclick = (e) => {
+    if (!activeStamp) return err("Create or upload your signature first.");
+    err();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const existing = place.get(cur);
+    const wPct = existing ? existing.wPct : 24;
+    place.set(cur, { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, wPct, hPct: 0, stamp: activeStamp });
+    renderMark();
+  };
+
+  // Drag to move & corner handle to resize
+  let dragMode: "move" | "resize" | null = null, startX = 0, startY = 0, origP: Place | null = null;
+  $("mark").onpointerdown = (e) => {
+    const p = place.get(cur); if (!p) return;
+    e.stopPropagation();
+    dragMode = (e.target as HTMLElement).id === "mark-h" ? "resize" : "move";
+    startX = e.clientX; startY = e.clientY; origP = { ...p };
+    ($("mark") as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  $("mark").onpointermove = (e) => {
+    if (!dragMode || !origP) return;
+    const p = place.get(cur); if (!p) return;
+    const r = $("pv").getBoundingClientRect();
+    const dx = (e.clientX - startX) / r.width, dy = (e.clientY - startY) / r.height;
+    if (dragMode === "move") {
+      p.x = Math.min(0.98, Math.max(0.02, origP.x + dx));
+      p.y = Math.min(0.98, Math.max(0.02, origP.y + dy));
+    } else {
+      const nw = Math.min(80, Math.max(6, origP.wPct + dx * 200));
+      p.wPct = nw;
+      if (!($("lock-ar") as HTMLInputElement).checked) {
+        const baseH = origP.hPct || ((origP.wPct / 100) * r.width * origP.stamp.h) / origP.stamp.w / r.height * 100;
+        p.hPct = Math.min(80, Math.max(4, baseH + dy * 200));
+      } else {
+        p.hPct = 0;
+      }
+    }
+    renderMark();
+  };
+  $("mark").onpointerup = $("mark").onpointercancel = () => { dragMode = null; origP = null; };
+
+  function nudgeSize(val: number, abs = false) {
+    const p = place.get(cur);
+    if (!p) return err("Tap the page first to place your signature.");
+    p.wPct = Math.min(80, Math.max(6, abs ? val : p.wPct + val));
+    if (($("lock-ar") as HTMLInputElement).checked) p.hPct = 0;
+    renderMark();
+  }
+  $("sz-down").onclick = () => nudgeSize(-4);
+  $("sz-up").onclick = () => nudgeSize(4);
+  $("sz-s").onclick = () => nudgeSize(14, true);
+  $("sz-m").onclick = () => nudgeSize(24, true);
+  $("sz-l").onclick = () => nudgeSize(36, true);
+  $("lock-ar").onchange = () => { const p = place.get(cur); if (p && ($("lock-ar") as HTMLInputElement).checked) { p.hPct = 0; renderMark(); } };
+  $("zoom").onclick = () => {
+    const z = $("pv").classList.toggle("zoom");
+    $("zoom").setAttribute("aria-pressed", String(z));
+    renderMark();
+  };
+
+  $("rm").onclick = () => { place.delete(cur); renderMark(); };
+  $("prev").onclick = () => { if (cur > 1) { cur--; show(); } };
+  $("next").onclick = () => { if (cur < n) { cur++; show(); } };
+
+  async function load(f: File) {
+    err();
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller PDF.");
+    try { pdfBytes = await f.arrayBuffer(); doc = await openPdf(pdfBytes); }
+    catch (e: any) { return err(e?.name === "PasswordException" ? "This PDF is password-protected. Remove the password first." : "That does not look like a valid PDF."); }
+    base = baseName(f); n = doc.numPages; cur = 1; place.clear();
+    $("fname").textContent = f.name; $("pages").textContent = String(n);
+    $("drop").hidden = true; $("tool").hidden = false; show();
+  }
+
+  async function run() {
+    if (!place.size || !pdfBytes) return;
+    const go = $("go") as HTMLButtonElement; go.disabled = true; err(); $("status").textContent = "Saving...";
+    try {
+      const pdf = await PDFDocument.load(pdfBytes), pages = pdf.getPages();
+      const cache = new Map<Uint8Array, any>();
+      for (const [pn, p] of place) {
+        let img = cache.get(p.stamp.bytes);
+        if (!img) { img = await pdf.embedPng(p.stamp.bytes); cache.set(p.stamp.bytes, img); }
+        const pg = pages[pn - 1], { width: W, height: H } = pg.getSize();
+        const rot = ((pg.getRotation().angle % 360) + 360) % 360;
+        const visW = rot === 90 || rot === 270 ? H : W;
+        const visH = rot === 90 || rot === 270 ? W : H;
+        const w = (visW * p.wPct) / 100;
+        const h = p.hPct ? (visH * p.hPct) / 100 : (w * p.stamp.h) / p.stamp.w;
+        let cx = p.x * W, cy = (1 - p.y) * H, ox = -w / 2, oy = -h / 2;
+        if (rot === 90) { cx = p.y * W; cy = p.x * H; ox = h / 2; oy = -w / 2; }
+        else if (rot === 180) { cx = (1 - p.x) * W; cy = p.y * H; ox = w / 2; oy = h / 2; }
+        else if (rot === 270) { cx = (1 - p.y) * W; cy = (1 - p.x) * H; ox = -h / 2; oy = w / 2; }
+        pg.drawImage(img, { x: cx + ox, y: cy + oy, width: w, height: h, rotate: degrees(rot) });
+      }
+      const out = await pdf.save();
+      const saved = await download(out as BlobPart, base + "_signed.pdf", "application/pdf");
+      $("status").textContent = saved ? `Done. Saved (${fmt(out.length)}).` : "";
+    } catch { $("status").textContent = ""; err("Could not sign this PDF. It may be damaged or encrypted."); }
+    finally { go.disabled = false; }
+  }
+
+  const input = $("file") as HTMLInputElement;
+  wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { doc?.destroy(); doc = null; pdfBytes = null; place.clear(); $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = run;
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

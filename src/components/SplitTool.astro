@@ -1,0 +1,193 @@
+---
+import "../styles/tool.css";
+import ToolHead from "./ToolHead.astro";
+import DropZone from "./DropZone.astro";
+import Seo from "./Seo.astro";
+const { mode = "select", title, lede, h, p, steps = [], faq = [] } = Astro.props;
+---
+  <ToolHead title={title} lede={lede} />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 150 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <fieldset class="opts"><legend>What do you want to do?</legend>
+      <label class="opt"><input type="radio" name="mode" value="select" checked={mode === "select"} /><span><b>Extract pages</b><small>Tap pages below to keep only those.</small></span></label>
+      <label class="opt"><input type="radio" name="mode" value="delete" checked={mode === "delete"} /><span><b>Delete pages</b><small>Tap pages below to remove them.</small></span></label>
+      <label class="opt"><input type="radio" name="mode" value="ranges" checked={mode === "ranges"} /><span><b>Custom ranges</b><small>For example 1-3, 5, 8-12.</small></span></label>
+      <label class="opt"><input type="radio" name="mode" value="every" checked={mode === "every"} /><span><b>Every N pages</b><small>Cut into equal parts.</small></span></label>
+      <label class="opt"><input type="radio" name="mode" value="each" checked={mode === "each"} /><span><b>Every page</b><small>One file per page, in a ZIP.</small></span></label>
+    </fieldset>
+    <div id="opt-ranges" class="card sub" hidden>
+      <label class="field">Page ranges<input id="ranges" type="text" autocomplete="off" placeholder="1-3, 5, 8-12" /></label>
+      <label class="check"><input id="sep" type="checkbox" />Separate file for each range</label>
+    </div>
+    <div id="opt-every" class="card sub" hidden><label class="field">Pages per file<input id="n" type="number" min="1" value="2" inputmode="numeric" /></label></div>
+    <p class="note">Splitting by bookmarks is not available yet.</p>
+    <div id="picker">
+      <div class="selbar"><h2>Pages</h2><span><button id="all" class="btn sm" type="button">Select all</button><button id="none" class="btn sm" type="button">Clear</button></span></div>
+      <div id="grid"></div>
+    </div>
+    <div class="actions">
+      <p id="sum" aria-live="polite"></p>
+      <progress id="bar" max="1" value="0" hidden></progress>
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="go" class="btn pri" type="button">Split and download</button>
+      <button id="cancel" class="btn" type="button" hidden>Cancel</button>
+    </div>
+  </section>
+  <Seo h={h} p={p} steps={steps} faq={faq} />
+<script>
+  import { pdfjs, pdfOpts } from "../scripts/pdfjs";
+    import { PDFDocument } from "pdf-lib";
+  import { zipSync } from "fflate";
+  import { takeShared, cap, mbText, download } from "../scripts/util";
+
+  const MAX = cap(150);
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const T = { big: `File is over ${mbText(MAX)}. Use a smaller PDF.`, bad: "That does not look like a valid PDF.", enc: "This PDF is password-protected. Remove the password first.", none: "Nothing to output yet." };
+
+  let bytes: ArrayBuffer | null = null;
+  let doc: pdfjs.PDFDocumentProxy | null = null;
+  let n = 0, base = "document", cancelled = false;
+  const sel = new Set<number>();
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    renderThumb(e.target as HTMLButtonElement);
+  }), { rootMargin: "300px" });
+
+  const mode = () => (document.querySelector('input[name=mode]:checked') as HTMLInputElement).value;
+  const err = (m = "") => ($("err").textContent = m);
+
+  async function renderThumb(btn: HTMLButtonElement) {
+    if (!doc) return;
+    const page = await doc.getPage(+btn.dataset.p!);
+    const vp = page.getViewport({ scale: 0.3 * Math.min(devicePixelRatio || 1, 2) });
+    const c = btn.querySelector("canvas")!;
+    c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
+    page.cleanup();
+  }
+
+  function buildGrid() {
+    const g = $("grid"); g.textContent = "";
+    for (let p = 1; p <= n; p++) {
+      const b = document.createElement("button");
+      b.className = "th"; b.type = "button"; b.dataset.p = String(p);
+      b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", `Page ${p}`);
+      b.innerHTML = `<canvas></canvas><span>${p}</span>`;
+      b.onclick = () => { sel.has(p) ? sel.delete(p) : sel.add(p); b.setAttribute("aria-pressed", String(sel.has(p))); update(); };
+      g.append(b); io.observe(b);
+    }
+  }
+
+  // "1-3, 5, 8-12" -> [[1,2,3],[5],[8..12]]; returns string on error
+  function parse(s: string): number[][] | string {
+    if (!s.trim()) return "Enter page ranges, e.g. 1-3, 5, 8-12.";
+    const out: number[][] = [];
+    for (const part of s.split(",").map((x) => x.trim())) {
+      const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part);
+      if (!m) return `"${part}" is not a valid range.`;
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      if (a < 1 || b > n) return `"${part}" is outside 1 to ${n}.`;
+      if (a > b) return `"${part}" goes backwards. Use ${b}-${a}.`;
+      out.push(Array.from({ length: b - a + 1 }, (_, i) => a + i));
+    }
+    return out;
+  }
+
+  function plan(): { parts: number[][]; error?: string } {
+    const all = Array.from({ length: n }, (_, i) => i + 1);
+    switch (mode()) {
+      case "select": return sel.size ? { parts: [[...sel].sort((a, b) => a - b)] } : { parts: [], error: "Tap pages to select them." };
+      case "delete": {
+        const keep = all.filter((p) => !sel.has(p));
+        return keep.length ? { parts: [keep] } : { parts: [], error: "You cannot delete every page." };
+      }
+      case "ranges": {
+        const r = parse(($("ranges") as HTMLInputElement).value);
+        if (typeof r === "string") return { parts: [], error: r };
+        return { parts: ($("sep") as HTMLInputElement).checked ? r : [[...new Set(r.flat())]] };
+      }
+      case "every": {
+        const k = Math.floor(+($("n") as HTMLInputElement).value);
+        if (!(k >= 1)) return { parts: [], error: "Pages per file must be 1 or more." };
+        const parts: number[][] = [];
+        for (let i = 0; i < n; i += k) parts.push(all.slice(i, i + k));
+        return { parts };
+      }
+      default: return { parts: all.map((p) => [p]) };
+    }
+  }
+
+  function update() {
+    const m = mode();
+    $("opt-ranges").hidden = m !== "ranges";
+    $("opt-every").hidden = m !== "every";
+    $("picker").hidden = m !== "select" && m !== "delete";
+    const { parts, error } = plan();
+    $("sum").textContent = error ?? `Output: ${parts.length} file${parts.length === 1 ? "" : "s"}, ${parts.reduce((s, p) => s + p.length, 0)} pages${parts.length > 1 ? " (ZIP)" : ""}`;
+    ($("go") as HTMLButtonElement).disabled = !!error;
+  }
+
+  async function load(f: File) {
+    err();
+    if (f.size > MAX) return err(T.big);
+    try {
+      bytes = await f.arrayBuffer();
+      doc = await pdfjs.getDocument({ data: bytes.slice(0), ...pdfOpts }).promise; // copy: worker takes ownership
+    } catch (e: any) {
+      return err(e?.name === "PasswordException" ? T.enc : T.bad);
+    }
+    n = doc.numPages; base = f.name.replace(/\.pdf$/i, ""); sel.clear();
+    $("fname").textContent = f.name; $("pages").textContent = String(n);
+    $("drop").hidden = true; $("tool").hidden = false;
+    buildGrid(); update();
+  }
+
+  async function run() {
+    const { parts, error } = plan();
+    if (error || !bytes) return err(error ?? T.none);
+    cancelled = false;
+    const bar = $("bar") as HTMLProgressElement;
+    ($("go") as HTMLButtonElement).hidden = true; $("cancel").hidden = false; bar.hidden = false;
+    try {
+      const src = await PDFDocument.load(bytes, { ignoreEncryption: false });
+      const files: Record<string, Uint8Array> = {};
+      const pad = String(parts.length).length;
+      for (let i = 0; i < parts.length; i++) {
+        if (cancelled) throw new Error("cancelled");
+        $("status").textContent = `Building file ${i + 1} of ${parts.length}`;
+        bar.value = i / parts.length;
+        const out = await PDFDocument.create();
+        const pgs = await out.copyPages(src, parts[i].map((p) => p - 1));
+        pgs.forEach((p) => out.addPage(p));
+        files[`${base}_${String(i + 1).padStart(pad, "0")}.pdf`] = await out.save();
+        await new Promise((r) => setTimeout(r)); // yield so UI and Cancel stay responsive
+      }
+      const names = Object.keys(files);
+      const saved = names.length === 1 ? await download(files[names[0]], mode() === "delete" ? `${base}_edited.pdf` : names[0], "application/pdf") : await download(zipSync(files, { level: 0 }), `${base}_split.zip`, "application/zip");
+      $("status").textContent = saved ? "Done. Download started." : "";
+    } catch (e: any) {
+      $("status").textContent = "";
+      err(e?.message === "cancelled" ? "Cancelled." : "Could not split this PDF. It may be damaged or encrypted.");
+    } finally {
+      bar.hidden = true; $("cancel").hidden = true; ($("go") as HTMLButtonElement).hidden = false;
+    }
+  }
+
+  const drop = $("drop"), input = $("file") as HTMLInputElement;
+  drop.onclick = () => input.click();
+  drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer?.files[0]; if (f) load(f); };
+  input.onchange = () => { if (input.files?.[0]) load(input.files[0]); };
+  $("reset").onclick = () => { doc?.destroy(); doc = null; bytes = null; input.value = ""; $("grid").textContent = ""; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("all").onclick = () => { for (let p = 1; p <= n; p++) sel.add(p); sync(); };
+  $("none").onclick = () => { sel.clear(); sync(); };
+  const sync = () => { document.querySelectorAll<HTMLElement>(".th").forEach((b) => b.setAttribute("aria-pressed", String(sel.has(+b.dataset.p!)))); update(); };
+  document.querySelectorAll("input[name=mode],#ranges,#sep,#n").forEach((el) => el.addEventListener("input", update));
+  $("go").onclick = run;
+  $("cancel").onclick = () => (cancelled = true);
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>

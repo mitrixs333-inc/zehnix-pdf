@@ -1,0 +1,22 @@
+{
+  "name": "zehnix-pdf",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "predev": "node scripts/copy-pdfjs.mjs",
+    "prebuild": "node scripts/copy-pdfjs.mjs",
+    "build": "astro build && node scripts/postbuild.mjs",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "^5.0.0",
+    "fflate": "^0.8.2",
+    "gsap": "^3.12.5",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

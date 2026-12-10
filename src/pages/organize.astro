@@ -1,0 +1,121 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="Reorder, rotate and delete PDF pages | Zehnix-PDF" description="Rearrange, rotate or remove PDF pages in your browser. Nothing is uploaded." path="/organize" narrow>
+<main class="tool" id="main">
+  <ToolHead title="Organize PDF" lede="Reorder, rotate and delete pages, then save a new PDF." />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <div class="row"><button id="rall" class="btn sm" type="button">Rotate all</button><button id="undo" class="btn sm" type="button">Reset changes</button></div>
+    <p class="note">Use the buttons under each page: move earlier or later, rotate, or mark for deletion (tap again to undo).</p>
+    <div id="grid" class="org"></div>
+    <div class="actions">
+      <p id="sum" aria-live="polite"></p>
+      <progress id="bar" max="1" value="0" hidden aria-label="Progress"></progress>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div class="row" style="margin:0">
+        <button id="go" class="btn pri" type="button">Save PDF</button>
+        <button id="to-sign" class="btn sm" type="button">Save &amp; sign</button>
+      </div>
+    </div>
+  </section>
+  <Seo h="Reorder and rotate PDF pages privately" p="Fix a scanned document that came out sideways, move pages around or drop the ones you do not need. It all happens in your browser." steps={["Choose your PDF.","Move, rotate or delete pages.","Tap Save PDF."]} faq={[["Is the quality changed?","No. Pages are copied as they are, only their order and rotation change."],["Can I add pages from another file?","Use Merge first, then Organize the result."]]} />
+</main>
+<script>
+  import { PDFDocument, degrees } from "pdf-lib";
+  import { openPdf } from "../scripts/pdfjs";
+  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+  const MAX = cap(100);
+  type It = { p: number; rot: number; del: boolean };
+  let bytes: ArrayBuffer | null = null, doc: any = null, base = "document";
+  let items: It[] = [];
+  const cells = new Map<number, HTMLElement>();
+  const err = (m = "") => ($("err").textContent = m);
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); thumb(e.target as HTMLElement); } }), { rootMargin: "300px" });
+
+  async function thumb(cell: HTMLElement) {
+    if (!doc) return;
+    const page = await doc.getPage(+cell.dataset.p!);
+    const vp = page.getViewport({ scale: 0.35 * Math.min(devicePixelRatio || 1, 2) });
+    const c = cell.querySelector("canvas")!; c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
+    page.cleanup();
+  }
+  function makeCell(p: number) {
+    const d = document.createElement("div");
+    d.className = "cell"; d.dataset.p = String(p);
+    d.innerHTML = '<div class="box"><canvas></canvas></div><div class="bar"><button type="button" data-a="l" aria-label="Move earlier">◀</button><b></b><button type="button" data-a="r" aria-label="Move later">▶</button></div><div class="bar"><button type="button" data-a="ccw" aria-label="Rotate left">↺</button><button type="button" data-a="cw" aria-label="Rotate right">↻</button><button type="button" data-a="x" aria-label="Delete or restore page">✕</button></div>';
+    return d;
+  }
+  function render() {
+    const g = $("grid");
+    items.forEach((it, i) => {
+      const c = cells.get(it.p)!;
+      (c.querySelector("canvas") as HTMLElement).style.transform = "rotate(" + it.rot + "deg)";
+      c.style.opacity = it.del ? ".4" : "";
+      c.querySelector("b")!.textContent = String(i + 1);
+      g.append(c);
+    });
+    const keep = items.filter((i) => !i.del).length;
+    $("sum").textContent = keep + " of " + items.length + " pages will be saved";
+    ($("go") as HTMLButtonElement).disabled = keep === 0;
+    ($("to-sign") as HTMLButtonElement).disabled = keep === 0;
+  }
+  $("grid").onclick = (e) => {
+    const b = (e.target as HTMLElement).closest("button[data-a]") as HTMLButtonElement | null;
+    if (!b) return;
+    const p = +(b.closest(".cell") as HTMLElement).dataset.p!;
+    const i = items.findIndex((x) => x.p === p), it = items[i], a = b.dataset.a;
+    if (a === "l" && i > 0) [items[i - 1], items[i]] = [items[i], items[i - 1]];
+    else if (a === "r" && i < items.length - 1) [items[i + 1], items[i]] = [items[i], items[i + 1]];
+    else if (a === "cw") it.rot = (it.rot + 90) % 360;
+    else if (a === "ccw") it.rot = (it.rot + 270) % 360;
+    else if (a === "x") it.del = !it.del;
+    render();
+  };
+  const fresh = () => (items = items.map((x) => ({ p: x.p, rot: 0, del: false })).sort((a, b) => a.p - b.p));
+  $("undo").onclick = () => { fresh(); render(); };
+  $("rall").onclick = () => { items.forEach((x) => (x.rot = (x.rot + 90) % 360)); render(); };
+
+  async function load(f: File) {
+    err();
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller PDF.");
+    try { bytes = await f.arrayBuffer(); doc = await openPdf(bytes); }
+    catch (e: any) { return err(e?.name === "PasswordException" ? "This PDF is password-protected. Remove the password first." : "That does not look like a valid PDF."); }
+    base = baseName(f); cells.clear(); $("grid").textContent = "";
+    items = Array.from({ length: doc.numPages }, (_, i) => ({ p: i + 1, rot: 0, del: false }));
+    items.forEach((it) => { const c = makeCell(it.p); cells.set(it.p, c); io.observe(c); });
+    $("fname").textContent = f.name; $("pages").textContent = String(doc.numPages);
+    $("drop").hidden = true; $("tool").hidden = false; render();
+  }
+  async function run(next?: string) {
+    const keep = items.filter((i) => !i.del);
+    if (!keep.length || !bytes) return;
+    const go = $("go") as HTMLButtonElement, ts = $("to-sign") as HTMLButtonElement;
+    go.disabled = true; ts.disabled = true; err(); $("status").textContent = "Saving...";
+    try {
+      const src = await PDFDocument.load(bytes), out = await PDFDocument.create();
+      const pgs = await out.copyPages(src, keep.map((i) => i.p - 1));
+      pgs.forEach((pg, i) => { pg.setRotation(degrees((pg.getRotation().angle + keep[i].rot) % 360)); out.addPage(pg); });
+      const resBytes = await out.save();
+      const outName = base + "_organized.pdf";
+      if (next) return await handOff(resBytes as BlobPart, outName, "application/pdf", next);
+      const saved = await download(resBytes as BlobPart, outName, "application/pdf");
+      $("status").textContent = saved ? `Done. ${keep.length} pages saved (${fmt(resBytes.length)}).` : "";
+    } catch { $("status").textContent = ""; err("Could not save this PDF. It may be damaged or encrypted."); }
+    finally { go.disabled = false; ts.disabled = false; }
+  }
+  const input = $("file") as HTMLInputElement;
+  wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { io.disconnect(); doc?.destroy(); doc = null; bytes = null; $("grid").textContent = ""; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = () => run();
+  $("to-sign").onclick = () => run("/sign");
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

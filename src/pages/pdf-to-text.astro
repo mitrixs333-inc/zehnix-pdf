@@ -1,0 +1,58 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="PDF to text, free and private | Zehnix-PDF" description="Copy or download the text from a PDF in your browser. Nothing is uploaded." path="/pdf-to-text" narrow>
+<main class="tool" id="main">
+  <ToolHead title="PDF to text" lede="Pull the text out of a PDF to copy or save." />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <progress id="bar" max="1" value="0" hidden aria-label="Progress"></progress>
+    <p id="status" role="status" aria-live="polite"></p>
+    <textarea id="out" readonly aria-label="Extracted text"></textarea>
+    <div class="row"><button id="copy" class="btn pri" type="button">Copy text</button><button id="save" class="btn" type="button">Download .txt</button></div>
+  </section>
+  <Seo h="Extract text from a PDF privately" p="Reads the text layer of your PDF on your device. Scanned PDFs are pictures and have no text to extract." steps={["Choose your PDF.","Wait for the text to appear.","Copy it or download a .txt file."]} faq={[["Why is the result empty?","The PDF is probably a scan. It holds pictures of pages, not text."],["Is the layout kept?","Only line breaks. Tables and columns may come out in a different order."]]} />
+</main>
+<script>
+  import { openPdf } from "../scripts/pdfjs";
+  import { $, cap, mbText, download, isPdf, baseName, takeShared, wireDrop, yieldUI } from "../scripts/util";
+  const MAX = cap(100);
+  let doc: any = null, base = "document";
+  const err = (m = "") => ($("err").textContent = m);
+  const out = $("out") as HTMLTextAreaElement;
+  async function load(f: File) {
+    err();
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller PDF.");
+    try { doc = await openPdf(await f.arrayBuffer()); }
+    catch (e: any) { return err(e?.name === "PasswordException" ? "This PDF is password-protected. Remove the password first." : "That does not look like a valid PDF."); }
+    base = baseName(f); out.value = "";
+    $("fname").textContent = f.name; $("pages").textContent = String(doc.numPages);
+    $("drop").hidden = true; $("tool").hidden = false;
+    const bar = $("bar") as HTMLProgressElement; bar.hidden = false;
+    const parts: string[] = [];
+    try {
+      for (let p = 1; p <= doc.numPages; p++) {
+        $("status").textContent = "Reading page " + p + " of " + doc.numPages; bar.value = p / doc.numPages;
+        const page = await doc.getPage(p), tc = await page.getTextContent();
+        parts.push(tc.items.map((i: any) => (i.str ?? "") + (i.hasEOL ? "\n" : "")).join("").trim()); page.cleanup();
+        await yieldUI();
+      }
+    } catch { err("Could not read the text of this PDF."); }
+    bar.hidden = true;
+    out.value = parts.join("\n\n");
+    $("status").textContent = out.value.trim() ? "Done." : "No selectable text found. This PDF may be a scan.";
+  }
+  $("copy").onclick = async () => { try { await navigator.clipboard.writeText(out.value); $("status").textContent = "Copied."; } catch { out.select(); $("status").textContent = "Press copy on your keyboard or menu."; } };
+  $("save").onclick = () => out.value && download(out.value, base + ".txt", "text/plain;charset=utf-8");
+  const input = $("file") as HTMLInputElement;
+  wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { doc?.destroy(); doc = null; out.value = ""; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

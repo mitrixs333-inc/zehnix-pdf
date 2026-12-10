@@ -1,0 +1,72 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="View, edit or remove PDF metadata | Zehnix-PDF" description="See and clean the hidden author, title and software info in a PDF, in your browser." path="/metadata" narrow>
+<main class="tool" id="main">
+  <ToolHead title="PDF metadata" lede="See, edit or remove the hidden info inside a PDF." />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <div class="card sub">
+      <label class="field">Title<input id="t" type="text" autocomplete="off" /></label>
+      <label class="field">Author<input id="a" type="text" autocomplete="off" /></label>
+      <label class="field">Subject<input id="s" type="text" autocomplete="off" /></label>
+      <label class="field">Keywords<input id="k" type="text" autocomplete="off" /></label>
+      <label class="field">Created with<input id="c" type="text" autocomplete="off" /></label>
+      <label class="field">Producer<input id="p" type="text" autocomplete="off" /></label>
+    </div>
+    <p class="note">Empty fields are removed from the file.</p>
+    <div class="actions">
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="go" class="btn pri" type="button">Save changes</button>
+      <button id="wipe" class="btn" type="button">Remove all metadata</button>
+    </div>
+  </section>
+  <Seo h="Check what your PDF reveals about you" p="PDFs often carry the author name, the software used and dates. Review them, change them or strip them before you share the file." steps={["Choose your PDF.","Edit the fields, or tap Remove all metadata.","Download the cleaned file."]} faq={[["Does this change the pages?","No. Only the document information is changed."],["Does it remove everything?","It removes the standard info fields, dates and the XMP block. Text inside the pages is untouched."]]} />
+</main>
+<script>
+  import { PDFDocument, PDFName, PDFHexString, PDFDict } from "pdf-lib";
+  import { $, cap, mbText, download, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+  const MAX = cap(100);
+  let bytes: ArrayBuffer | null = null, base = "document";
+  const err = (m = "") => ($("err").textContent = m);
+  const KEYS = ["Title", "Author", "Subject", "Keywords", "Creator", "Producer"], IDS = ["t", "a", "s", "k", "c", "p"];
+  const inp = (id: string) => $(id) as HTMLInputElement;
+
+  async function load(f: File) {
+    err();
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller PDF.");
+    try {
+      bytes = await f.arrayBuffer();
+      const d = await PDFDocument.load(bytes, { updateMetadata: false });
+      inp("t").value = d.getTitle() ?? ""; inp("a").value = d.getAuthor() ?? ""; inp("s").value = d.getSubject() ?? "";
+      inp("k").value = d.getKeywords() ?? ""; inp("c").value = d.getCreator() ?? ""; inp("p").value = d.getProducer() ?? "";
+      $("pages").textContent = String(d.getPageCount());
+    } catch { return err("Could not read this PDF. It may be damaged or password-protected."); }
+    base = baseName(f); $("fname").textContent = f.name; $("drop").hidden = true; $("tool").hidden = false;
+  }
+  async function save(wipe: boolean) {
+    if (!bytes) return;
+    err(); $("status").textContent = "Saving...";
+    try {
+      const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+      const info: PDFDict = (pdf as any).getInfoDict?.() ?? pdf.context.lookup(pdf.context.trailerInfo.Info, PDFDict);
+      KEYS.forEach((k, i) => { const v = wipe ? "" : inp(IDS[i]).value.trim(), key = PDFName.of(k); v ? info.set(key, PDFHexString.fromText(v)) : info.delete(key); });
+      if (wipe) { for (const k of ["CreationDate", "ModDate"]) info.delete(PDFName.of(k)); pdf.catalog.delete(PDFName.of("Metadata")); }
+      const saved = await download(await pdf.save(), base + (wipe ? "_clean" : "_edited") + ".pdf", "application/pdf");
+      $("status").textContent = saved ? "Done. Download started." : "";
+    } catch { $("status").textContent = ""; err("Could not save this PDF."); }
+  }
+  const input = $("file") as HTMLInputElement;
+  wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { bytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = () => save(false);
+  $("wipe").onclick = () => save(true);
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

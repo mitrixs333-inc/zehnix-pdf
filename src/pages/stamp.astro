@@ -1,0 +1,353 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="Add page numbers and watermark to a PDF | Zehnix-PDF" description="Number the pages of a PDF or add a text or image watermark with live preview in your browser. Nothing is uploaded." path="/stamp" narrow>
+<main class="tool" id="main">
+  <ToolHead title="Page numbers and watermark" lede="Number pages or stamp a text or logo watermark with live preview." />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+
+    <div class="card sub">
+      <div class="row" style="justify-content:space-between;margin:0">
+        <b>Live preview</b>
+        <span class="row" style="margin:0">
+          <button id="prev" class="btn sm" type="button">Previous</button>
+          <span id="pg"></span>
+          <button id="next" class="btn sm" type="button">Next</button>
+        </span>
+      </div>
+      <div class="pv-wrap" style="margin:.25rem 0 0">
+        <div class="pv">
+          <canvas id="view" aria-label="PDF page preview"></canvas>
+          <canvas id="overlay" class="overlay" aria-hidden="true"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card sub">
+      <label class="check"><input id="pn" type="checkbox" checked />Add page numbers</label>
+      <div id="pn-opts" class="sub" style="margin:0">
+        <label class="field">Position<select id="pos"><option value="bc">Bottom center</option><option value="br">Bottom right</option><option value="bl">Bottom left</option><option value="tc">Top center</option></select></label>
+        <label class="field">Format<select id="fmt"><option value="n">1</option><option value="pn">Page 1</option><option value="of">Page 1 of 10</option></select></label>
+        <label class="field">Start at<input id="start" type="number" min="1" value="1" inputmode="numeric" /></label>
+        <label class="field">Margin<select id="margin"><option value="14">Tight</option><option value="24" selected>Normal</option><option value="40">Wide</option></select></label>
+        <label class="check"><input id="skip1" type="checkbox" />Skip first page (cover page)</label>
+      </div>
+    </div>
+
+    <div class="card sub">
+      <b>Watermark</b>
+      <div class="tabs" role="tablist" aria-label="Watermark type">
+        <button class="tab" type="button" role="tab" id="wt-none" aria-selected="true">None</button>
+        <button class="tab" type="button" role="tab" id="wt-text" aria-selected="false">Text</button>
+        <button class="tab" type="button" role="tab" id="wt-img" aria-selected="false">Image / Logo</button>
+      </div>
+
+      <div id="p-wtext" hidden class="sub" style="margin:0">
+        <label class="field">Text<input id="wmt" type="text" value="CONFIDENTIAL" maxlength="40" autocomplete="off" /></label>
+        <label class="field">Color
+          <select id="wmc">
+            <option value="gray">Gray</option>
+            <option value="red">Red</option>
+            <option value="blue">Blue</option>
+            <option value="black">Black</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="p-wimg" hidden class="sub" style="margin:0">
+        <input id="wm-file" type="file" accept="image/*" hidden />
+        <div class="row" style="margin:0">
+          <button id="pick-wm" class="btn sm" type="button">Choose logo or image</button>
+          <span id="wm-name" class="mut"></span>
+        </div>
+        <label class="check"><input id="wm-bg" type="checkbox" />Remove white background</label>
+      </div>
+
+      <div id="p-wshared" hidden class="sub" style="margin:0">
+        <label class="field">Layout
+          <select id="wml">
+            <option value="center">Center</option>
+            <option value="tile">Tiled grid</option>
+            <option value="tr">Top right</option>
+            <option value="br">Bottom right</option>
+          </select>
+        </label>
+        <label class="field">Angle
+          <select id="wma">
+            <option value="45" selected>45° diagonal</option>
+            <option value="0">0° horizontal</option>
+            <option value="-45">-45° diagonal</option>
+          </select>
+        </label>
+        <label class="field">Opacity (<span id="wmo-v">25</span>%)<input id="wmo" type="range" min="5" max="80" value="25" /></label>
+        <label class="field">Size (<span id="wms-v">35</span>%)<input id="wms" type="range" min="10" max="80" value="35" /></label>
+      </div>
+    </div>
+
+    <p class="note">Text watermarks support English letters, numbers and symbols. For Urdu or custom fonts, upload an image watermark.</p>
+    <div class="actions">
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="go" class="btn pri" type="button">Save PDF</button>
+    </div>
+  </section>
+  <Seo h="Add page numbers and watermarks privately" p="Number pages (with cover-page skip), stamp text or upload a PNG/JPG logo watermark with live preview. Your file stays on your device." steps={["Choose your PDF.","Adjust page numbers or watermark while watching the live preview.","Tap Save PDF."]} faq={[["Can I skip numbering the cover page?","Yes. Check Skip first page under Page numbers."],["Can I use a logo or Urdu text as a watermark?","Yes. Choose Image / Logo under Watermark and upload any PNG or JPG."]]} />
+</main>
+<script>
+  import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
+  import { openPdf } from "../scripts/pdfjs";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+
+  const MAX = cap(100);
+  const PREFS_KEY = "zehnix-pdf-stamp-prefs";
+  let bytes: ArrayBuffer | null = null, doc: any = null, base = "document", cur = 1, n = 1;
+  let wmMode: "none" | "text" | "img" = "none";
+  let wmBmp: ImageBitmap | null = null, wmCanvas: HTMLCanvasElement | null = null;
+  const err = (m = "") => ($("err").textContent = m);
+  const v = (id: string) => ($(id) as HTMLInputElement).value;
+  const on = (id: string) => ($(id) as HTMLInputElement).checked;
+
+  const COLORS: Record<string, [number, number, number, string]> = {
+    gray: [0.5, 0.5, 0.5, "rgb(128,128,128)"],
+    red: [0.75, 0.12, 0.12, "rgb(191,31,31)"],
+    blue: [0.1, 0.3, 0.72, "rgb(26,77,184)"],
+    black: [0.1, 0.1, 0.1, "rgb(25,25,25)"],
+  };
+
+  function toPageCoords(vx: number, vy: number, W: number, H: number, rot: number) {
+    if (rot === 90) return { x: W - vy, y: vx };
+    if (rot === 180) return { x: W - vx, y: H - vy };
+    if (rot === 270) return { x: vy, y: H - vx };
+    return { x: vx, y: vy };
+  }
+
+  // --- Tabs ---
+  function setWmMode(m: "none" | "text" | "img") {
+    wmMode = m;
+    $("wt-none").setAttribute("aria-selected", String(m === "none"));
+    $("wt-text").setAttribute("aria-selected", String(m === "text"));
+    $("wt-img").setAttribute("aria-selected", String(m === "img"));
+    $("p-wtext").hidden = m !== "text";
+    $("p-wimg").hidden = m !== "img";
+    $("p-wshared").hidden = m === "none";
+    drawOverlay();
+  }
+  $("wt-none").onclick = () => setWmMode("none");
+  $("wt-text").onclick = () => setWmMode("text");
+  $("wt-img").onclick = () => setWmMode("img");
+
+  // --- Image Watermark Processing ---
+  function rebuildWmCanvas() {
+    if (!wmBmp) { wmCanvas = null; return drawOverlay(); }
+    const k = Math.min(1, 900 / Math.max(wmBmp.width, wmBmp.height));
+    const w = Math.max(1, Math.round(wmBmp.width * k)), h = Math.max(1, Math.round(wmBmp.height * k));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d")!; x.drawImage(wmBmp, 0, 0, w, h);
+    if (on("wm-bg")) {
+      const imgData = x.getImageData(0, 0, w, h), d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (lum >= 230) d[i + 3] = 0;
+        else if (lum > 205) d[i + 3] = Math.round(d[i + 3] * ((230 - lum) / 25));
+      }
+      x.putImageData(imgData, 0, 0);
+    }
+    wmCanvas = c;
+    drawOverlay();
+  }
+  $("pick-wm").onclick = () => $("wm-file").click();
+  $("wm-file").onchange = async () => {
+    const f = ($("wm-file") as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try {
+      wmBmp?.close(); wmBmp = await createImageBitmap(f);
+      $("wm-name").textContent = f.name;
+      rebuildWmCanvas();
+    } catch { err("Could not read that watermark image."); }
+  };
+  $("wm-bg").onchange = rebuildWmCanvas;
+
+  // --- Live Preview ---
+  async function showPage() {
+    if (!doc) return;
+    const page = await doc.getPage(cur), v0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 800 / v0.width });
+    const c = $("view") as HTMLCanvasElement, ov = $("overlay") as HTMLCanvasElement;
+    c.width = ov.width = vp.width; c.height = ov.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise; page.cleanup();
+    $("pg").textContent = `Page ${cur} of ${n}`;
+    ($("prev") as HTMLButtonElement).disabled = cur === 1;
+    ($("next") as HTMLButtonElement).disabled = cur === n;
+    drawOverlay();
+  }
+
+  function drawOverlay() {
+    const ov = $("overlay") as HTMLCanvasElement;
+    const x = ov.getContext("2d"); if (!x || !ov.width) return;
+    x.clearRect(0, 0, ov.width, ov.height);
+    const W = ov.width, H = ov.height;
+    $("wmo-v").textContent = v("wmo");
+    $("wms-v").textContent = v("wms");
+    $("pn-opts").hidden = !on("pn");
+
+    // Save light preferences
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ pos: v("pos"), fmt: v("fmt"), margin: v("margin"), skip1: on("skip1") })); } catch {}
+
+    // Draw Watermark preview
+    if (wmMode !== "none") {
+      const op = +v("wmo") / 100, szPct = +v("wms") / 100, ang = (-+v("wma") * Math.PI) / 180, lay = v("wml");
+      x.save();
+      x.globalAlpha = op;
+      const pts: [number, number][] =
+        lay === "tile" ? [[W * 0.25, H * 0.25], [W * 0.75, H * 0.25], [W * 0.5, H * 0.5], [W * 0.25, H * 0.75], [W * 0.75, H * 0.75]]
+        : lay === "tr" ? [[W * 0.8, H * 0.14]]
+        : lay === "br" ? [[W * 0.8, H * 0.86]]
+        : [[W * 0.5, H * 0.5]];
+
+      if (wmMode === "text") {
+        const txt = v("wmt").trim();
+        if (txt) {
+          const fSize = Math.max(14, W * szPct * 0.22 * (lay === "tile" ? 0.55 : 1));
+          x.font = `700 ${fSize}px Helvetica, Arial, sans-serif`;
+          x.fillStyle = COLORS[v("wmc")][3];
+          x.textAlign = "center"; x.textBaseline = "middle";
+          for (const [cx, cy] of pts) {
+            x.save(); x.translate(cx, cy); x.rotate(ang); x.fillText(txt, 0, 0); x.restore();
+          }
+        }
+      } else if (wmMode === "img" && wmCanvas) {
+        const iw = W * szPct * (lay === "tile" ? 0.55 : 1), ih = (iw * wmCanvas.height) / wmCanvas.width;
+        for (const [cx, cy] of pts) {
+          x.save(); x.translate(cx, cy); x.rotate(ang); x.drawImage(wmCanvas, -iw / 2, -ih / 2, iw, ih); x.restore();
+        }
+      }
+      x.restore();
+    }
+
+    // Draw Page Number preview
+    if (on("pn") && !(on("skip1") && cur === 1)) {
+      const skipOffset = on("skip1") ? 1 : 0;
+      const start = Math.max(1, Math.floor(+v("start") || 1));
+      const num = start + (cur - 1 - skipOffset);
+      const total = start + (n - 1 - skipOffset);
+      const f = v("fmt"), txt = f === "of" ? `Page ${num} of ${total}` : f === "pn" ? `Page ${num}` : String(num);
+      const scale = W / 595; // match ~A4 width scaling
+      const mrg = +v("margin") * scale, pos = v("pos");
+      x.save();
+      x.font = `${10 * scale}px Helvetica, Arial, sans-serif`;
+      x.fillStyle = "rgb(51,51,51)";
+      x.textAlign = pos.endsWith("r") ? "right" : pos.endsWith("l") ? "left" : "center";
+      x.textBaseline = pos.startsWith("t") ? "top" : "bottom";
+      const px = pos.endsWith("r") ? W - mrg : pos.endsWith("l") ? mrg : W / 2;
+      const py = pos.startsWith("t") ? mrg : H - mrg;
+      x.fillText(txt, px, py);
+      x.restore();
+    }
+  }
+
+  ["pn", "pos", "fmt", "start", "margin", "skip1", "wmt", "wmc", "wml", "wma", "wmo", "wms"].forEach((id) => {
+    $(id).addEventListener("input", drawOverlay);
+    $(id).addEventListener("change", drawOverlay);
+  });
+  $("prev").onclick = () => { if (cur > 1) { cur--; showPage(); } };
+  $("next").onclick = () => { if (cur < n) { cur++; showPage(); } };
+
+  // Restore saved preferences
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
+    if (p) {
+      if (p.pos) ($("pos") as HTMLSelectElement).value = p.pos;
+      if (p.fmt) ($("fmt") as HTMLSelectElement).value = p.fmt;
+      if (p.margin) ($("margin") as HTMLSelectElement).value = p.margin;
+      if (typeof p.skip1 === "boolean") ($("skip1") as HTMLInputElement).checked = p.skip1;
+    }
+  } catch {}
+
+  async function load(f: File) {
+    err();
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller PDF.");
+    try { bytes = await f.arrayBuffer(); doc = await openPdf(bytes); }
+    catch (e: any) { return err(e?.name === "PasswordException" ? "This PDF is password-protected. Remove the password first." : "That does not look like a valid PDF."); }
+    base = baseName(f); n = doc.numPages; cur = 1;
+    $("fname").textContent = f.name; $("pages").textContent = String(n);
+    $("drop").hidden = true; $("tool").hidden = false; showPage();
+  }
+
+  async function run() {
+    err();
+    const pn = on("pn"), wt = v("wmt").trim();
+    if (!pn && wmMode === "none") return err("Turn on page numbers or a watermark.");
+    if (wmMode === "text" && !wt) return err("Enter the watermark text.");
+    if (wmMode === "text" && !/^[\x20-\x7e]+$/.test(wt)) return err("Text watermark supports English letters, numbers and symbols only. Use Image / Logo for other scripts.");
+    if (wmMode === "img" && !wmCanvas) return err("Choose a watermark image first.");
+    if (!bytes) return;
+    const go = $("go") as HTMLButtonElement; go.disabled = true; $("status").textContent = "Working...";
+    try {
+      const pdf = await PDFDocument.load(bytes), font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+      let wmImg: any = null;
+      if (wmMode === "img" && wmCanvas) {
+        const blob = await new Promise<Blob | null>((r) => wmCanvas!.toBlob(r, "image/png"));
+        if (!blob) throw new Error("png");
+        wmImg = await pdf.embedPng(new Uint8Array(await blob.arrayBuffer()));
+      }
+      const pages = pdf.getPages(), skip1 = on("skip1"), skipOffset = skip1 ? 1 : 0;
+      const start = Math.max(1, Math.floor(+v("start") || 1)), total = start + (pages.length - 1 - skipOffset);
+      const op = +v("wmo") / 100, szPct = +v("wms") / 100, ang = +v("wma"), lay = v("wml"), mrg = +v("margin");
+      const [cr, cg, cb] = COLORS[v("wmc")];
+
+      pages.forEach((pg, i) => {
+        const { width: W, height: H } = pg.getSize();
+        const rot = ((pg.getRotation().angle % 360) + 360) % 360;
+        const visW = rot === 90 || rot === 270 ? H : W, visH = rot === 90 || rot === 270 ? W : H;
+
+        if (wmMode !== "none") {
+          const pts: [number, number][] =
+            lay === "tile" ? [[visW * 0.25, visH * 0.75], [visW * 0.75, visH * 0.75], [visW * 0.5, visH * 0.5], [visW * 0.25, visH * 0.25], [visW * 0.75, visH * 0.25]]
+            : lay === "tr" ? [[visW * 0.8, visH * 0.86]]
+            : lay === "br" ? [[visW * 0.8, visH * 0.14]]
+            : [[visW * 0.5, visH * 0.5]];
+          const totalAng = ang + rot, rad = (totalAng * Math.PI) / 180, c = Math.cos(rad), s = Math.sin(rad);
+
+          for (const [vx, vy] of pts) {
+            const { x: cx, y: cy } = toPageCoords(vx, vy, W, H, rot);
+            if (wmMode === "text") {
+              const size = Math.max(12, visW * szPct * 0.22 * (lay === "tile" ? 0.55 : 1));
+              const tw = bold.widthOfTextAtSize(wt, size);
+              pg.drawText(wt, { x: cx - (tw / 2) * c + 0.35 * size * s, y: cy - (tw / 2) * s - 0.35 * size * c, size, font: bold, color: rgb(cr, cg, cb), opacity: op, rotate: degrees(totalAng) });
+            } else if (wmImg) {
+              const iw = visW * szPct * (lay === "tile" ? 0.55 : 1), ih = (iw * wmImg.height) / wmImg.width;
+              pg.drawImage(wmImg, { x: cx - (iw / 2) * c + (ih / 2) * s, y: cy - (iw / 2) * s - (ih / 2) * c, width: iw, height: ih, opacity: op, rotate: degrees(totalAng) });
+            }
+          }
+        }
+
+        if (pn && !(skip1 && i === 0)) {
+          const num = start + (i - skipOffset), f = v("fmt");
+          const t = f === "of" ? `Page ${num} of ${total}` : f === "pn" ? `Page ${num}` : String(num);
+          const size = 10, tw = font.widthOfTextAtSize(t, size), pos = v("pos");
+          const vx = pos.endsWith("r") ? visW - tw - mrg : pos.endsWith("l") ? mrg : (visW - tw) / 2;
+          const vy = pos.startsWith("t") ? visH - mrg - size : mrg;
+          const { x, y } = toPageCoords(vx, vy, W, H, rot);
+          pg.drawText(t, { x, y, size, font, color: rgb(0.2, 0.2, 0.2), rotate: degrees(rot) });
+        }
+      });
+
+      const out = await pdf.save();
+      const saved = await download(out as BlobPart, base + "_stamped.pdf", "application/pdf");
+      $("status").textContent = saved ? `Done. Saved (${fmt(out.length)}).` : "";
+    } catch { $("status").textContent = ""; err("Could not edit this PDF. It may be damaged or encrypted."); }
+    finally { go.disabled = false; }
+  }
+
+  const input = $("file") as HTMLInputElement;
+  wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { doc?.destroy(); doc = null; bytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = run;
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

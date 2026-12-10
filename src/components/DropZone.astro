@@ -1,0 +1,10 @@
+---
+const { title, hint, accept, multiple = false } = Astro.props;
+---
+<div id="drop" tabindex="0" role="button" aria-label={title}>
+  <span class="ico"><svg width="28" height="28" aria-hidden="true"><use href="#i-upload" /></svg></span>
+  <span class="drop-t">{title}</span>
+  <span class="drop-s">{hint}</span>
+  <input id="file" type="file" accept={accept} multiple={multiple} hidden />
+</div>
+<p id="err" role="alert"></p>

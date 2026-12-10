@@ -1,0 +1,234 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="Compress PDF online, free and private | Zehnix-PDF" description="Reduce PDF size in your browser. Light, smart or aggressive compression, or hit a target size. Nothing is uploaded." path="/compress" narrow>
+<main class="tool" id="main">
+  <ToolHead title="Compress PDF" lede="Make a PDF smaller. Choose how much to give up." />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut" id="orig"></span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <fieldset class="opts"><legend>Level</legend>
+      <label class="opt"><input type="radio" name="lvl" value="light" /><span><b>Light</b><small>Lossless clean-up. Text stays selectable. Often saves only 0 to 10%.</small></span></label>
+      <label class="opt"><input type="radio" name="lvl" value="smart" checked /><span><b>Smart</b><small>Shrinks embedded JPEG images (about 150 DPI on A4). Text stays sharp and selectable. PNG and other image types are left unchanged.</small></span></label>
+      <label class="opt"><input type="radio" name="lvl" value="aggr" /><span><b>Aggressive</b><small>Turns every page into a picture. Smallest result, but text can no longer be selected or searched.</small></span></label>
+    </fieldset>
+    <div class="row" style="margin:.25rem 0 .75rem" aria-label="Quick target presets">
+      <span class="mut">Quick presets:</span>
+      <button class="btn sm preset" type="button" data-kb="500">Portal (&lt; 500 KB)</button>
+      <button class="btn sm preset" type="button" data-kb="1000">Email (&lt; 1 MB)</button>
+      <button class="btn sm preset" type="button" data-kb="2000">Assignment (&lt; 2 MB)</button>
+      <button class="btn sm preset" type="button" data-kb="5000">WhatsApp (&lt; 5 MB)</button>
+    </div>
+    <label class="field">Target size
+      <select id="target"><option value="0">None</option><option value="100">Under 100 KB</option><option value="200">Under 200 KB</option><option value="500">Under 500 KB</option><option value="1000">Under 1 MB</option><option value="2000">Under 2 MB</option><option value="5000">Under 5 MB</option></select>
+    </label>
+    <p class="note" id="thint">Target mode tries several strengths and keeps the best one that fits. It works with Smart and Aggressive.</p>
+    <div id="res" class="card" hidden aria-live="polite">
+      <p id="stats"></p>
+      <p id="notes"></p>
+      <div class="row">
+        <button id="dl" class="btn pri" type="button">Download</button>
+        <button id="to-sign" class="btn sm" type="button">Sign this PDF</button>
+        <button id="to-split" class="btn sm" type="button">Split this PDF</button>
+      </div>
+    </div>
+    <div class="actions">
+      <p id="sum" aria-live="polite"></p>
+      <progress id="bar" max="1" value="0" hidden></progress>
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="go" class="btn pri" type="button">Compress</button>
+      <button id="cancel" class="btn" type="button" hidden>Cancel</button>
+    </div>
+  </section>
+  <Seo h="Compress PDFs privately" p="Pick Light for a safe clean-up, Smart to shrink photos while keeping text, or Aggressive when size matters more than selectable text." steps={["Choose your PDF.","Pick a level, or a quick preset / target size.","Tap Compress, then Download."]} faq={[["Which level should I use?","Start with Smart. Use Aggressive only if the file is still too big, because text becomes a picture."],["Why did my file not shrink?","Some PDFs are already optimized or hold no JPEG images. Try Aggressive."]]} />
+</main>
+<script>
+  import { pdfjs, pdfOpts } from "../scripts/pdfjs";
+  import { PDFDocument, PDFName, PDFNumber, PDFRawStream } from "pdf-lib";
+  import { cap, mbText, download, handOff, fmt, takeShared, wireDrop } from "../scripts/util";
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const N = PDFName.of;
+  const MAX = cap(100);
+  const L: [number, number][] = [[1754, .8], [1754, .65], [1500, .55], [1240, .5], [1000, .45], [800, .4], [640, .35], [500, .3]];
+  type R = { bytes: Uint8Array; n: number; total: number };
+
+  let src: ArrayBuffer | null = null, name = "document", cancelled = false, out: Uint8Array | null = null;
+  const err = (m = "") => ($("err").textContent = m);
+  const yieldUI = () => new Promise((r) => setTimeout(r));
+  const lvl = () => (document.querySelector("input[name=lvl]:checked") as HTMLInputElement).value;
+  const chk = () => { if (cancelled) throw new Error("cancelled"); };
+
+  function jpegInfo(b: Uint8Array) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8], c: b[i + 9] };
+      i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+    }
+    return null;
+  }
+  const toJpeg = async (c: HTMLCanvasElement, q: number) => {
+    const b = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", q));
+    c.width = c.height = 0;
+    return b ? new Uint8Array(await b.arrayBuffer()) : null;
+  };
+  async function recode(raw: Uint8Array, w: number, h: number, q: number) {
+    const blob = new Blob([raw as BlobPart], { type: "image/jpeg" });
+    let bmp: ImageBitmap;
+    try { bmp = await createImageBitmap(blob, { imageOrientation: "none" } as any); }
+    catch { try { bmp = await createImageBitmap(blob); } catch { return null; } }
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.imageSmoothingQuality = "high"; x.drawImage(bmp, 0, 0, w, h); bmp.close();
+    return toJpeg(c, q);
+  }
+
+  async function light(): Promise<R> {
+    const pdf = await PDFDocument.load(src!, { updateMetadata: false });
+    return { bytes: await pdf.save({ useObjectStreams: true }), n: 0, total: 0 };
+  }
+
+  async function smart([maxSide, q]: [number, number], tick: (s: string) => void): Promise<R> {
+    const pdf = await PDFDocument.load(src!, { updateMetadata: false });
+    const imgs = pdf.context.enumerateIndirectObjects().filter(([, o]) =>
+      o instanceof PDFRawStream && o.dict.get(N("Subtype")) === N("Image") && o.dict.get(N("Filter")) === N("DCTDecode") &&
+      !o.dict.has(N("Decode")) && !o.dict.has(N("ImageMask")));
+    let n = 0;
+    for (let i = 0; i < imgs.length; i++) {
+      chk(); tick(`Image ${i + 1} of ${imgs.length}`);
+      const [ref, o] = imgs[i] as [any, PDFRawStream];
+      const info = jpegInfo(o.contents);
+      if (!info || info.c === 4 || info.w * info.h < 10000) continue;
+      const k = Math.min(1, maxSide / Math.max(info.w, info.h));
+      const w = Math.max(1, Math.round(info.w * k)), h = Math.max(1, Math.round(info.h * k));
+      const data = await recode(o.contents, w, h, q);
+      if (!data || data.length >= o.contents.length * 0.95) continue;
+      const d = pdf.context.obj({ Type: "XObject", Subtype: "Image", Width: w, Height: h, ColorSpace: "DeviceRGB", BitsPerComponent: 8, Filter: "DCTDecode" }) as any;
+      const sm = o.dict.get(N("SMask")); if (sm) d.set(N("SMask"), sm);
+      d.set(N("Length"), PDFNumber.of(data.length));
+      pdf.context.assign(ref, PDFRawStream.of(d, data)); n++;
+      await yieldUI();
+    }
+    return { bytes: await pdf.save({ useObjectStreams: true }), n, total: imgs.length };
+  }
+
+  async function aggressive(pj: any, [maxSide, q]: [number, number], tick: (s: string) => void): Promise<R> {
+    const pdf = await PDFDocument.create();
+    for (let p = 1; p <= pj.numPages; p++) {
+      chk(); tick(`Page ${p} of ${pj.numPages}`);
+      const pg = await pj.getPage(p);
+      const v1 = pg.getViewport({ scale: 1 });
+      const vp = pg.getViewport({ scale: Math.min(maxSide / Math.max(v1.width, v1.height), 4) });
+      const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const x = c.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: x, viewport: vp } as any).promise;
+      pg.cleanup();
+      const jpg = await toJpeg(c, q);
+      if (!jpg) throw new Error("Could not encode a page image.");
+      const img = await pdf.embedJpg(jpg);
+      pdf.addPage([v1.width, v1.height]).drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
+      await yieldUI();
+    }
+    return { bytes: await pdf.save(), n: pj.numPages, total: pj.numPages };
+  }
+
+  async function run() {
+    cancelled = false; out = null; err(); $("res").hidden = true;
+    const bar = $("bar") as HTMLProgressElement, status = $("status");
+    ($("go") as HTMLButtonElement).hidden = true; $("cancel").hidden = false; bar.hidden = false; bar.removeAttribute("value");
+    const level = lvl(), target = +($("target") as HTMLSelectElement).value * 1024;
+    const notes: string[] = [];
+    let pj: any = null;
+    try {
+      let res: R;
+      if (level === "light") {
+        status.textContent = "Optimizing..."; res = await light();
+      } else {
+        if (level === "aggr") {
+          status.textContent = "Opening PDF...";
+          pj = await pdfjs.getDocument({ data: src!.slice(0), ...pdfOpts }).promise;
+        }
+        const fn = level === "smart"
+          ? (pair: [number, number], tick: (s: string) => void) => smart(pair, tick)
+          : (pair: [number, number], tick: (s: string) => void) => aggressive(pj, pair, tick);
+        let attempt = 0;
+        const cache = new Map<number, R>();
+        const go = async (i: number) => {
+          if (!cache.has(i)) { attempt++; cache.set(i, await fn(L[i], (s) => (status.textContent = (target ? `Attempt ${attempt}: ` : "") + s))); }
+          return cache.get(i)!;
+        };
+        if (!target) res = await go(level === "smart" ? 1 : 3);
+        else {
+          let lo = 0, hi = L.length - 1;
+          res = await go(hi);
+          if (res.bytes.length > target) {
+            notes.push(level === "smart" ? "Could not reach the target with Smart. Try Aggressive." : "Could not reach the target even at the strongest setting. This is the smallest result.");
+          } else {
+            while (lo < hi) { const mid = (lo + hi) >> 1; if ((await go(mid)).bytes.length <= target) hi = mid; else lo = mid + 1; }
+            res = await go(hi);
+          }
+        }
+        if (level === "smart") {
+          if (res.total === 0) { notes.push("No JPEG images found, so Smart had nothing to shrink. Used Light instead."); res = await light(); }
+          else if (res.n === 0) { notes.push("The JPEG images were already small. Used Light instead."); res = await light(); }
+          else notes.push(`Recompressed ${res.n} of ${res.total} JPEG images. Other image types were left unchanged.`);
+        } else notes.push("Text is now part of the page image and cannot be selected or searched.");
+      }
+      show(res.bytes, notes);
+    } catch (e: any) {
+      err(e?.message === "cancelled" ? "Cancelled." : "Compression failed. The PDF may be damaged, encrypted or too large for this device.");
+      status.textContent = "";
+    } finally {
+      pj?.destroy();
+      bar.hidden = true; $("cancel").hidden = true; ($("go") as HTMLButtonElement).hidden = false;
+    }
+  }
+
+  function show(bytes: Uint8Array, notes: string[]) {
+    const a = src!.byteLength, b = bytes.length;
+    $("status").textContent = "";
+    $("res").hidden = false;
+    if (b >= a) {
+      out = null; $("dl").hidden = true; $("to-sign").hidden = true; $("to-split").hidden = true;
+      $("stats").textContent = `Before ${fmt(a)}, after ${fmt(b)}. Not smaller than the original.`;
+      notes.push("Your original file is already well optimized at this level. Try a stronger level.");
+    } else {
+      out = bytes; $("dl").hidden = false; $("to-sign").hidden = false; $("to-split").hidden = false;
+      $("stats").textContent = `Before ${fmt(a)}, after ${fmt(b)} (${Math.round((1 - b / a) * 100)}% smaller)`;
+    }
+    $("notes").textContent = notes.join(" ");
+  }
+
+  async function load(f: File) {
+    err();
+    if (!(f.type === "application/pdf" || /\.pdf$/i.test(f.name))) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err(`File is over ${mbText(MAX)}. Compression in the browser needs a smaller file.`);
+    src = await f.arrayBuffer(); name = f.name.replace(/\.pdf$/i, "");
+    $("fname").textContent = f.name; $("orig").textContent = fmt(f.size);
+    $("drop").hidden = true; $("tool").hidden = false; $("res").hidden = true;
+  }
+  const sync = () => {
+    const isLight = lvl() === "light";
+    ($("target") as HTMLSelectElement).disabled = isLight;
+    document.querySelectorAll<HTMLButtonElement>(".preset").forEach((b) => (b.disabled = isLight));
+  };
+  document.querySelectorAll<HTMLButtonElement>(".preset").forEach((b) => {
+    b.onclick = () => { ($("target") as HTMLSelectElement).value = b.dataset.kb!; };
+  });
+  document.querySelectorAll("input[name=lvl]").forEach((e) => e.addEventListener("input", sync));
+  const input = $("file") as HTMLInputElement;
+  wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { src = null; out = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = run;
+  $("cancel").onclick = () => (cancelled = true);
+  $("dl").onclick = () => out && download(out as BlobPart, `${name}_compressed.pdf`, "application/pdf");
+  $("to-sign").onclick = () => out && handOff(out as BlobPart, `${name}_compressed.pdf`, "application/pdf", "/sign");
+  $("to-split").onclick = () => out && handOff(out as BlobPart, `${name}_compressed.pdf`, "application/pdf", "/split");
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+  sync();
+</script>
+</Base>

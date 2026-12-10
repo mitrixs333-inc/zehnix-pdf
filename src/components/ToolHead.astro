@@ -1,0 +1,8 @@
+---
+const { title, lede } = Astro.props;
+---
+<header class="hd">
+  <h1>{title}</h1>
+  <p class="lede">{lede}</p>
+  <p class="chip-priv"><svg class="ic" aria-hidden="true"><use href="#i-lock" /></svg>Files never leave your device</p>
+</header>

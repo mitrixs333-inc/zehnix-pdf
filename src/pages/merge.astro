@@ -1,0 +1,88 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="Merge PDF files online, free and private | Zehnix-PDF" description="Combine several PDFs into one in your browser. Files never leave your device." path="/merge" narrow>
+<main class="tool" id="main">
+  <ToolHead title="Merge PDF" lede="Combine several PDFs into one, in the order you choose." />
+  <DropZone title="Choose PDFs" hint="or drop them here. Up to 300 MB in total (60 MB on phones)." accept="application/pdf,.pdf" multiple />
+  <section id="tool" hidden>
+    <ul id="list" class="list"></ul>
+    <button id="add" class="btn" type="button">Add more PDFs</button>
+    <div class="actions">
+      <p id="sum" aria-live="polite"></p>
+      <progress id="bar" max="1" value="0" hidden></progress>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div class="row" style="margin:0">
+        <button id="go" class="btn pri" type="button">Merge and download</button>
+        <button id="to-stamp" class="btn sm" type="button">Merge &amp; add page numbers</button>
+        <button id="cancel" class="btn" type="button" hidden>Cancel</button>
+      </div>
+    </div>
+  </section>
+  <Seo h="Merge PDFs without uploading" p="Add your PDFs, order them with the arrows and download one file. The merge runs in your browser." steps={["Choose two or more PDFs.","Order them with the arrows.","Tap Merge and download."]} faq={[["Is there a file limit?","Up to 300 MB in total on a computer and 60 MB on phones, to keep the browser stable."],["Are my files uploaded?","No. Merging happens on your device."]]} />
+</main>
+<script>
+  import { PDFDocument } from "pdf-lib";
+  import { cap, mbText, baseName, download, handOff, fmt, renderList, takeShared, wireDrop } from "../scripts/util";
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const MAX = cap(300);
+  const files: File[] = [];
+  let cancelled = false;
+  const err = (m = "") => ($("err").textContent = m);
+  const total = () => files.reduce((s, f) => s + f.size, 0);
+
+  function show() {
+    $("tool").hidden = !files.length; $("drop").hidden = !!files.length;
+    renderList($("list"), files, show);
+    $("sum").textContent = files.length < 2 ? "Add at least 2 PDFs." : `${files.length} files, ${fmt(total())}`;
+    ($("go") as HTMLButtonElement).disabled = files.length < 2;
+    ($("to-stamp") as HTMLButtonElement).disabled = files.length < 2;
+  }
+  function add(fs: File[]) {
+    err();
+    const ok = fs.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+    if (ok.length < fs.length) err("Some files were skipped. Only PDFs are accepted.");
+    const before = files.length;
+    files.push(...ok);
+    if (total() > MAX) { files.length = before; err(`Total size is over ${mbText(MAX)}.`); }
+    show();
+  }
+  async function run(next?: string) {
+    cancelled = false;
+    const bar = $("bar") as HTMLProgressElement;
+    ($("go") as HTMLButtonElement).hidden = true; $("to-stamp").hidden = true; $("cancel").hidden = false; bar.hidden = false; err();
+    try {
+      const out = await PDFDocument.create();
+      for (let i = 0; i < files.length; i++) {
+        if (cancelled) throw new Error("cancelled");
+        $("status").textContent = `Adding ${i + 1} of ${files.length}`; bar.value = i / files.length;
+        let src: PDFDocument;
+        try { src = await PDFDocument.load(await files[i].arrayBuffer()); }
+        catch { throw new Error(`Could not read "${files[i].name}". It may be damaged or password-protected.`); }
+        (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+        await new Promise((r) => setTimeout(r));
+      }
+      $("status").textContent = "Saving...";
+      const bytes = await out.save();
+      const outName = baseName(files[0]) + "_merged.pdf";
+      if (next) return await handOff(bytes as BlobPart, outName, "application/pdf", next);
+      const saved = await download(bytes as BlobPart, outName, "application/pdf");
+      $("status").textContent = saved ? `Done. ${out.getPageCount()} pages (${fmt(bytes.length)}).` : "";
+    } catch (e: any) {
+      $("status").textContent = ""; err(e?.message === "cancelled" ? "Cancelled." : e?.message || "Merge failed.");
+    } finally { bar.hidden = true; $("cancel").hidden = true; ($("go") as HTMLButtonElement).hidden = false; $("to-stamp").hidden = false; }
+  }
+  const input = $("file") as HTMLInputElement;
+  wireDrop($("drop"), input, add);
+  $("add").onclick = () => input.click();
+  $("go").onclick = () => run();
+  $("to-stamp").onclick = () => run("/stamp");
+  $("cancel").onclick = () => (cancelled = true);
+  takeShared().then((fs) => fs.length && add(fs));
+  show();
+</script>
+</Base>

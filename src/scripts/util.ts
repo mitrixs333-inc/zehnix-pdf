@@ -1,0 +1,98 @@
+export const fmt = (b: number) => (b < 1048576 ? (b / 1024).toFixed(0) + " KB" : (b / 1048576).toFixed(1) + " MB");
+
+// Asks the person what to call the file. Returns the full file name, or null if they cancel.
+export function askName(base: string, ext: string): Promise<string | null> {
+  const clean = (v: string) => {
+    let n = v.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "").trim().replace(/[. ]+$/, "");
+    if (ext && n.toLowerCase().endsWith("." + ext.toLowerCase())) n = n.slice(0, -(ext.length + 1)).trim();
+    return (n || base || "file") + (ext ? "." + ext : "");
+  };
+  return new Promise((resolve) => {
+    const d = document.createElement("dialog");
+    if (typeof d.showModal !== "function") { const v = prompt("File name", base); return resolve(v === null ? null : clean(v)); }
+    d.className = "nm-dlg"; d.setAttribute("aria-label", "Name your file");
+    d.innerHTML = '<form method="dialog"><label for="nm-in">Name your file</label><div class="nm-row"><input id="nm-in" type="text" autocomplete="off" maxlength="120" /><span class="nm-ext"></span></div><div class="nm-btns"><button class="btn pri" value="ok">Save</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div></form>';
+    const input = d.querySelector("input")!;
+    input.value = base; d.querySelector(".nm-ext")!.textContent = ext ? "." + ext : "";
+    d.onclose = () => { const ok = d.returnValue === "ok"; d.remove(); resolve(ok ? clean(input.value) : null); };
+    document.body.append(d); d.showModal(); input.focus(); input.select();
+  });
+}
+
+// Lets the person pick the file name, then saves. Resolves false if they cancel.
+export async function download(data: BlobPart, name: string, type: string): Promise<boolean> {
+  const dot = name.lastIndexOf(".");
+  const chosen = await askName(dot > 0 ? name.slice(0, dot) : name, dot > 0 ? name.slice(dot + 1) : "");
+  if (chosen === null) return false;
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: chosen });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return true;
+}
+
+// Hands a generated file off to another Zehnix-PDF tool using the same share cache.
+export async function handOff(data: BlobPart, name: string, type: string, dest: string): Promise<void> {
+  if (!("caches" in window)) return;
+  const c = await caches.open("zehnix-pdf-share");
+  for (const k of await c.keys()) await c.delete(k);
+  await c.put("/shared/000", new Response(new Blob([data], { type }), { headers: { "x-name": encodeURIComponent(name), "content-type": type } }));
+  location.href = dest + "?shared=1";
+}
+
+// Files received through the Android share target or tool hand-off, removed once read.
+export async function takeShared(): Promise<File[]> {
+  if (!location.search.includes("shared=1") || !("caches" in window)) return [];
+  const c = await caches.open("zehnix-pdf-share");
+  const out: File[] = [];
+  for (const k of (await c.keys()).sort((a, b) => a.url.localeCompare(b.url))) {
+    const r = await c.match(k);
+    if (!r) continue;
+    const b = await r.blob();
+    out.push(new File([b], decodeURIComponent(r.headers.get("x-name") || "shared"), { type: b.type }));
+    await c.delete(k);
+  }
+  history.replaceState(null, "", location.pathname);
+  return out;
+}
+
+export function wireDrop(drop: HTMLElement, input: HTMLInputElement, onFiles: (f: File[]) => void) {
+  drop.onclick = () => input.click();
+  drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } };
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); onFiles([...(e.dataTransfer?.files ?? [])]); };
+  input.onchange = () => { onFiles([...(input.files ?? [])]); input.value = ""; };
+}
+
+// Reorderable list with up/down/remove buttons (touch and keyboard friendly). Mutates `files`.
+export function renderList(ul: HTMLElement, files: File[], onChange: () => void) {
+  ul.textContent = "";
+  files.forEach((f, i) => {
+    const li = document.createElement("li");
+    const nm = Object.assign(document.createElement("span"), { className: "nm", textContent: `${i + 1}. ${f.name}` });
+    const sz = Object.assign(document.createElement("span"), { className: "sz", textContent: fmt(f.size) });
+    const mk = (t: string, label: string, fn: () => void, dis = false) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = t; b.disabled = dis;
+      b.setAttribute("aria-label", `${label}: ${f.name}`);
+      b.onclick = () => { fn(); onChange(); };
+      return b;
+    };
+    li.append(nm, sz,
+      mk("↑", "Move up", () => { [files[i - 1], files[i]] = [files[i], files[i - 1]]; }, i === 0),
+      mk("↓", "Move down", () => { [files[i + 1], files[i]] = [files[i], files[i + 1]]; }, i === files.length - 1),
+      mk("✕", "Remove", () => { files.splice(i, 1); }));
+    ul.append(li);
+  });
+}
+
+export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+export const yieldUI = () => new Promise((r) => setTimeout(r));
+export const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+export const baseName = (f: File) => f.name.replace(/\.[^.]+$/, "") || "document";
+export const cap = (mb: number) => {
+  const small = matchMedia("(pointer:coarse)").matches || ((navigator as any).deviceMemory ?? 8) <= 4;
+  return (small ? Math.min(mb, 60) : mb) * 1048576;
+};
+export const mbText = (b: number) => Math.round(b / 1048576) + " MB";

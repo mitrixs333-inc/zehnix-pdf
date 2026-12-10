@@ -1,0 +1,9 @@
+---
+import Base from "../layouts/Base.astro";
+import SplitTool from "../components/SplitTool.astro";
+---
+<Base title="Extract pages from a PDF, free and private | Zehnix-PDF" description="Pull selected pages out of a PDF into a new file, in your browser." path="/extract-pdf-pages" narrow>
+<main class="tool" id="main">
+  <SplitTool mode="select" title="Extract PDF pages" lede="Tap the pages you want to keep as a new PDF." h="Extract pages from a PDF" p="Select only the pages you need and save them as a new file. Your PDF is never uploaded." steps={["Choose your PDF.","Tap the pages to keep.","Tap Split and download."]} faq={[['Is my PDF uploaded?', 'No. Splitting runs in your browser. The file never leaves your device.'], ['Can I split a password-protected PDF?', 'Remove the password first, then split it.']]} />
+</main>
+</Base>

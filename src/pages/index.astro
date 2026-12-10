@@ -1,0 +1,172 @@
+---
+import Base from "../layouts/Base.astro";
+import { more } from "../data/tools";
+---
+<Base tools={false} title="Zehnix-PDF: free private PDF tools in your browser" description="Split, merge, compress, sign, unlock and organize PDFs without uploading. Everything runs on your device.">
+  <div class="prog" aria-hidden="true"></div>
+  <main id="main">
+  <section id="hero" class="hero" aria-label="Introduction">
+    <div class="stick wrap">
+      <div class="copy">
+        <h1>Your PDFs <mark>never leave</mark> your device.</h1>
+        <p class="sub">Split, merge, compress and sign PDFs right in your browser. No upload, no account, no watermark.</p>
+        <p class="ctas"><a class="btn pri lg" href="/split">Split a PDF</a><a class="btn lg" href="#tools">All tools</a></p>
+      </div>
+      <div class="art">
+        <svg viewBox="0 0 560 520" role="img" aria-label="A page being split into two halves">
+          <g id="L">
+            <path class="sh" d="M108 40H288V500H108Z" />
+            <path class="pg" d="M100 30H280V490H100Z" />
+            <rect class="ink" x="124" y="62" width="112" height="14" rx="3" />
+            <path class="ln" d="M124 104h140M124 126h118M124 148h140M124 170h92" />
+            <rect class="fig" x="124" y="204" width="140" height="96" rx="4" /><path class="lx" d="m124 290 40-40 28 24 24-18 48 34" />
+            <path class="ln" d="M124 334h140M124 356h104M124 378h140M124 400h120M124 422h80" />
+          </g>
+          <g id="R">
+            <path class="sh" d="M288 40H468V500H288Z" />
+            <path class="pg" d="M280 30H460V490H280Z" />
+            <path class="ln" d="M296 104h140M296 126h104M296 148h140M296 170h110" />
+            <rect class="fig" x="296" y="204" width="140" height="96" rx="4" />
+            <path class="ln" d="M296 334h140M296 356h120M296 378h140M296 400h96M296 422h124" />
+          </g>
+          <line id="seam" x1="280" y1="22" x2="280" y2="498" />
+          <g id="chip">
+            <rect x="188" y="236" width="184" height="46" rx="12" fill="#DC2626" />
+            <g fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="204" y="252" width="14" height="11" rx="2" /><path d="M207 252v-3a4 4 0 0 1 8 0v3" /></g>
+            <text x="228" y="264" fill="#FFFFFF" font-size="15" font-weight="700" font-family="system-ui,sans-serif">On your device</text>
+          </g>
+        </svg>
+      </div>
+      <span class="cue" aria-hidden="true">Scroll to split</span>
+    </div>
+  </section>
+
+  <section class="promise wrap" aria-labelledby="p-h">
+    <h2 id="p-h" class="vh">How it stays private</h2>
+    <p id="promise">Most PDF sites upload your file to someone else's computer. Zehnix-PDF is a small program that runs inside your browser tab. Your file is opened, changed and saved right where it already is. That is the whole trick.</p>
+  </section>
+
+  <section class="ledger wrap" aria-labelledby="l-h">
+    <h2 id="l-h">What Zehnix-PDF never does</h2>
+    <ul class="rows">
+      <li><span class="no"><s><i class="x"></i>Uploads your file</s></span><span class="yes">Everything runs on your device.</span></li>
+      <li><span class="no"><s><i class="x"></i>Asks you to sign up</s></span><span class="yes">Open a tool and start.</span></li>
+      <li><span class="no"><s><i class="x"></i>Puts a watermark on pages</s></span><span class="yes">Your pages come out untouched.</span></li>
+      <li><span class="no"><s><i class="x"></i>Shows ads</s></span><span class="yes">Nothing to sell, nothing to track.</span></li>
+    </ul>
+    <p class="test">Try it. Open a tool once, switch on airplane mode, then use it again. It still works.</p>
+  </section>
+
+  <section id="tools" class="wrap tools" aria-labelledby="t-h">
+    <h2 id="t-h">Pick a tool</h2>
+    <div class="bento-w"><div class="bento">
+      <a class="card big" href="/split">
+        <svg class="ic" aria-hidden="true"><use href="#i-split" /></svg>
+        <h3>Split</h3><p>Extract pages, delete pages, cut by ranges or every N pages. Pick pages by tapping thumbnails.</p>
+        <span class="mini" aria-hidden="true"><i></i><i class="cut"></i><i></i></span>
+      </a>
+      <a class="card" href="/merge">
+        <svg class="ic" aria-hidden="true"><use href="#i-merge" /></svg>
+        <h3>Merge</h3><p>Combine PDFs into one, in your order.</p>
+        <span class="mini mini-stack" aria-hidden="true"><i></i><i></i></span>
+      </a>
+      <a class="card" href="/compress">
+        <svg class="ic" aria-hidden="true"><use href="#i-compress" /></svg>
+        <h3>Compress</h3><p>Light, smart or aggressive. Or aim for a target size.</p>
+        <span class="mini mini-bar" aria-hidden="true"><i class="full"></i><i class="small"></i></span>
+      </a>
+      <a class="card wide" href="/images-to-pdf">
+        <svg class="ic" aria-hidden="true"><use href="#i-image" /></svg>
+        <h3>Images to PDF</h3><p>Turn photos and screenshots into one PDF.</p>
+        <span class="mini mini-imgs" aria-hidden="true"><i></i><i></i><i></i></span>
+      </a>
+    </div></div>
+    <h3 class="moreh">More tools</h3>
+    <div class="more">{more.map(([href, label, icon, desc]) => <a class="card" href={href}><svg class="ic" aria-hidden="true"><use href={"#" + icon} /></svg><h3>{label}</h3><p>{desc}</p></a>)}</div>
+    <p class="soon">Coming soon: OCR for scanned PDFs, extract images.</p>
+  </section>
+
+  <section class="faq wrap" aria-labelledby="f-h">
+    <h2 id="f-h">Questions</h2>
+    <details><summary>Is it really private?</summary><p>Yes. The tools run in your browser. Your file is read from your device, processed in memory and saved back. It is never sent to a server. You can confirm in your browser's Network tab.</p></details>
+    <details><summary>Does it work offline?</summary><p>After you open the site once online, yes. Zehnix-PDF saves what it needs on your device, and updates itself when you are online.</p></details>
+    <details><summary>How big a file can I use?</summary><p>On a computer: Split 150 MB, Merge 300 MB in total, Compress and the other tools 100 MB. Phones are limited to 60 MB so the browser does not run out of memory.</p></details>
+    <details><summary>Will compression damage my text?</summary><p>Light and Smart keep text sharp and selectable. Aggressive turns pages into pictures, so text can no longer be selected.</p></details>
+  </section>
+  </main>
+
+  <style>
+    .prog{position:fixed;inset:0 0 auto 0;height:3px;background:var(--acc);transform:scaleX(0);transform-origin:left;z-index:100}
+    .hero{overflow-x:clip}.copy{min-width:0}
+    .stick{display:grid;gap:1.5rem;padding-block:1rem 2rem}
+    h1{font:600 clamp(2.4rem,9.5vw,5.8rem)/.98 var(--serif);letter-spacing:-.035em}
+    mark{position:relative;isolation:isolate;background:none;color:var(--tx);padding:0 .08em;animation:inkin .3s .7s var(--ease) forwards}
+    mark::before{content:"";position:absolute;inset:.06em -.04em .02em;background:var(--acc);border-radius:4px;transform:scaleX(0);transform-origin:left;z-index:-1;animation:swipe .7s .35s var(--ease) forwards}
+    @keyframes swipe{to{transform:scaleX(1)}}@keyframes inkin{to{color:var(--acc-ink)}}
+    @keyframes rise{from{opacity:0;transform:translateY(16px)}}
+    .sub{color:var(--mut);font-size:clamp(1.0625rem,2.6vw,1.25rem);max-width:30rem;margin:1rem 0 1.5rem;animation:rise .9s .15s var(--ease) both}
+    .ctas{display:flex;flex-wrap:wrap;gap:.75rem;margin:0;animation:rise .9s .3s var(--ease) both}
+    .btn.lg{min-height:52px;padding-inline:1.5rem}
+    .art{min-height:0;height:clamp(14rem,42svh,24rem);display:grid;place-items:center}.art svg{width:100%;height:100%;max-height:100%}
+    .pg{fill:var(--paper)}.sh{fill:rgb(0 0 0/.45)}.ink{fill:var(--paper-ink)}.fig{fill:#f3dada}
+    .ln{stroke:#d4bcbc;stroke-width:6;stroke-linecap:round;fill:none}.lx{stroke:#c7a5a5;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+    #seam{stroke:var(--acc-ic);stroke-width:3}#chip{opacity:1}
+    #L{transform:translateX(-28px)}#R{transform:translateX(28px)}
+    .cue{display:none;position:absolute;left:50%;bottom:.25rem;translate:-50% 0;color:var(--dim);font-size:.8125rem}
+    @media (min-width:56rem){
+      .hero{height:150vh;height:150svh}
+      .stick{position:sticky;top:0;height:calc(100svh - 4.25rem);min-height:30rem;grid-template-rows:minmax(0,1fr);grid-template-columns:1.05fr .95fr;align-items:stretch;gap:2rem;padding-block:0 1rem}
+      .copy{align-self:center}.art{height:100%}
+      #L,#R{transform:none}#chip{opacity:0}.cue{display:block}
+    }
+    @media (max-height:44rem){.cue{display:none}}
+    .motion-off .hero{height:auto}.motion-off .stick{position:static;height:auto;padding-block:1rem 2rem}
+    .motion-off .art{height:clamp(15rem,50svh,28rem)}.motion-off .cue,.motion-off .prog{display:none}
+    .motion-off #L{transform:translateX(-44px)}.motion-off #R{transform:translateX(44px)}.motion-off #chip{opacity:1}
+    @media (prefers-reduced-motion:reduce){mark,mark::before,.sub,.ctas{animation:none}mark{color:var(--acc-ink)}mark::before{transform:none}}
+    .promise{padding-block:clamp(4rem,12vw,9rem)}
+    #promise{font:500 clamp(1.6rem,5.2vw,3.25rem)/1.2 var(--serif);letter-spacing:-.02em;max-width:52rem;margin:0}
+    h2{font:600 clamp(1.75rem,5vw,3rem)/1.05 var(--serif);letter-spacing:-.03em}
+    .ledger{padding-bottom:clamp(4rem,10vw,7rem)}.ledger h2{margin-bottom:1.5rem}
+    .rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--line2)}
+    .rows li{display:grid;gap:.25rem;padding:1.1rem 0;border-bottom:1px solid var(--line)}
+    @media (min-width:44rem){.rows li{grid-template-columns:1fr 1fr;gap:2rem;align-items:baseline}}
+    .no s{position:relative;text-decoration:none;color:var(--mut);font-size:1.25rem}
+    .x{position:absolute;left:-.1em;right:-.1em;top:55%;height:3px;background:var(--acc-ic);transform-origin:left center}
+    .yes{font-size:1.125rem}
+    .test{margin:1.5rem 0 0;color:var(--mut);max-width:34rem}
+    .tools h2{margin-bottom:1.5rem}
+    .bento-w{container-type:inline-size}.bento{display:grid;gap:1rem}
+    .card{display:flex;flex-direction:column;gap:.5rem;min-height:9rem;padding:1.25rem;border:1px solid var(--line);border-radius:var(--r2);background:var(--ink2);text-decoration:none;transition:transform 150ms var(--ease),border-color 150ms}
+    .card .ic{width:1.75rem;height:1.75rem;color:var(--acc-ic)}
+    .card h3{font:600 1.5rem var(--serif);letter-spacing:-.02em}.card p{margin:0;color:var(--mut)}
+    @media (hover:hover) and (pointer:fine){.card:hover{border-color:var(--acc-ic);transform:translateY(-2px)}}
+    .card:active{transform:scale(.99)}
+    .mini{display:flex;gap:6px;margin-top:auto;padding-top:.75rem;align-items:center}
+    .mini i{width:2.25rem;height:3rem;border-radius:3px;background:var(--paper);border:1px solid var(--line)}
+    .mini .cut{border-right:3px solid var(--acc-ic);margin-right:6px}
+    .mini-stack i{width:1.6rem;height:2.1rem}.mini-stack i:last-child{margin-left:-14px;margin-top:8px;box-shadow:-2px -2px 0 var(--ink2);background:var(--acc)}
+    .mini-bar{flex-direction:column;align-items:flex-start;gap:4px}
+    .mini-bar i{height:6px;border:0;border-radius:3px}.mini-bar .full{width:5.5rem;background:var(--line2)}.mini-bar .small{width:2.2rem;background:var(--acc)}
+    .mini-imgs i{width:1.75rem;height:1.75rem;border-radius:4px}.mini-imgs i:nth-child(2){background:var(--acc)}.mini-imgs i:nth-child(3){background:var(--line2)}
+    @container (min-width:36rem){
+      .bento{grid-template-columns:repeat(6,1fr)}.big{grid-column:1/5;grid-row:1/3;min-height:20rem;padding:1.75rem}.big h3{font-size:2.25rem}
+      .card:nth-child(2){grid-column:5/7}.card:nth-child(3){grid-column:5/7}.wide{grid-column:1/7;min-height:7rem}
+    }
+    .moreh{font:600 1.25rem var(--serif);margin:2rem 0 0}.more{display:grid;gap:.75rem;margin-top:1rem}@media (min-width:36rem){.more{grid-template-columns:repeat(2,1fr)}}@media (min-width:56rem){.more{grid-template-columns:repeat(3,1fr)}}.more .card{min-height:7rem}
+    .soon{color:var(--dim);margin:1.25rem 0 0}
+    .faq{padding-top:clamp(4rem,10vw,7rem)}.faq>*{max-width:48rem}.faq h2{margin-bottom:1rem}
+    details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
+    summary{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:56px;cursor:pointer;font-weight:600;list-style:none}
+    summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:1.5rem;color:var(--acc-ic);transition:transform 200ms var(--ease)}
+    details[open] summary::after{transform:rotate(45deg)}details p{margin:0 0 1.25rem;color:var(--mut)}
+  </style>
+
+  <script>
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
+    const lite = !!nav.connection?.saveData || /2g/.test(nav.connection?.effectiveType ?? "") ||
+      (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 2;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || (lite && !location.search.includes("motion=1"))) document.documentElement.classList.add("motion-off");
+    else import("../scripts/hero");
+  </script>
+</Base>

@@ -1,0 +1,9 @@
+---
+import Base from "../layouts/Base.astro";
+import SplitTool from "../components/SplitTool.astro";
+---
+<Base title="Split PDF online, free and private | Zehnix-PDF" description="Split, extract or delete PDF pages in your browser. Files never leave your device." path="/split" narrow>
+<main class="tool" id="main">
+  <SplitTool mode="select" title="Split PDF" lede="Pull out pages, cut by ranges, or break a file into parts." h="Split PDF pages privately" p="Extract pages, delete pages or cut a PDF into parts. Your file is processed in your browser and never uploaded." steps={["Choose your PDF.","Pick a mode: extract, delete, ranges, every N pages or every page.","Tap Split and download."]} faq={[['Is my PDF uploaded?', 'No. Splitting runs in your browser. The file never leaves your device.'], ['Can I split a password-protected PDF?', 'Remove the password first, then split it.']]} />
+</main>
+</Base>

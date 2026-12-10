@@ -1,0 +1,23 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+---
+<Base title="About and privacy | Zehnix-PDF" description="What Zehnix-PDF is, what it stores and what it never does." path="/about" narrow>
+<main class="tool" id="main">
+  <header class="hd">
+    <h1>About and privacy</h1>
+    <p class="lede">Zehnix-PDF is a free set of PDF tools, part of <a href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" style="color:var(--acc-ic);font-weight:700">Zehnix Hub</a>. Everything runs inside your browser.</p>
+  </header>
+  <section class="seo" style="margin-top:0">
+    <h2>How your files are handled</h2>
+    <p>When you pick a PDF or image, your browser reads it directly from your phone or computer. Splitting, merging, compressing, signing and converting all run locally in JavaScript. Your file is never sent over the internet.</p>
+    <p>You can verify this yourself: open your browser's Network tab, use any tool, and watch that zero bytes are uploaded.</p>
+    <h2>What this site stores</h2>
+    <p>Zehnix-PDF has no accounts, no analytics and no advertising cookies. It stores only what is needed to work offline and remember your optional preferences (such as your saved signature, theme choice, and install banner dismissal) in your browser's local storage and Cache Storage.</p>
+    <h2>Zehnix Hub Ecosystem</h2>
+    <p>Zehnix-PDF is built as a fast, zero-tracking companion inside <a href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" style="color:var(--acc-ic);font-weight:700">Zehnix Hub</a>, where you can explore our other web tools and projects.</p>
+    <h2>Security</h2>
+    <p>Pages are served with a strict Content Security Policy that blocks third-party scripts and external network connections.</p>
+  </section>
+</main>
+</Base>

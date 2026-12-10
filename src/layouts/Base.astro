@@ -1,0 +1,158 @@
+---
+interface Props { title: string; description: string; path?: string; tools?: boolean; narrow?: boolean }
+import { core, more } from "../data/tools";
+const { title, description, path = "/", tools = true, narrow = false } = Astro.props;
+const indexable = import.meta.env.PUBLIC_INDEXABLE === "true";
+const site = import.meta.env.PUBLIC_SITE_URL ?? "";
+const nav = [...core, ...more.map((t) => t.slice(0, 3))];
+const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/";
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta name="robots" content={indexable ? "index,follow" : "noindex"} />
+  {site && <link rel="canonical" href={site + path} />}
+  <meta id="meta-tc" name="theme-color" content="#0D090F" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:type" content="website" />
+  {site && <meta property="og:url" content={site + path} />}
+  {site && <meta property="og:image" content={site + "/og.png"} />}
+  <meta name="twitter:card" content="summary_large_image" />
+  <style is:global>
+    :root{
+      --ink:#0D090F;--ink2:#15101A;--ink3:#1E1726;--line:rgb(255 255 255/.1);--line2:rgb(255 255 255/.2);
+      --tx:#F8F5FA;--mut:#B6ACC2;--dim:#8D829B;--paper:#FFF5F5;--paper-ink:#140B1A;
+      --acc:#DC2626;--acc-hi:#EF4444;--acc-ink:#FFFFFF;--acc-ic:#F87171;--bad:#FCA5A5;
+      --r1:10px;--r2:18px;--ease:cubic-bezier(.23,1,.32,1);color-scheme:dark light;
+      --ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+      --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",ui-serif,Georgia,serif
+    }
+    @media (prefers-color-scheme:light){
+      :root:not([data-theme="dark"]){
+        --ink:#FFF5F5;--ink2:#F9EBEB;--ink3:#F2DCDC;--line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
+        --tx:#140B1A;--mut:#5A4A63;--dim:#74627E;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C
+      }
+    }
+    html[data-theme="light"]{
+      --ink:#FFF5F5;--ink2:#F9EBEB;--ink3:#F2DCDC;--line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
+      --tx:#140B1A;--mut:#5A4A63;--dim:#74627E;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C;
+      color-scheme:light
+    }
+    html[data-theme="dark"]{color-scheme:dark}
+    .logo-light{display:none}.logo-dark{display:block}
+    @media (prefers-color-scheme:light){
+      html:not([data-theme="dark"]) .logo-light{display:block}
+      html:not([data-theme="dark"]) .logo-dark{display:none}
+    }
+    html[data-theme="light"] .logo-light{display:block}
+    html[data-theme="light"] .logo-dark{display:none}
+    html[data-theme="dark"] .logo-light{display:none}
+    html[data-theme="dark"] .logo-dark{display:block}
+
+    *{box-sizing:border-box}
+    html{-webkit-text-size-adjust:100%;scroll-padding-top:5rem;overflow-x:clip}
+    body{margin:0;background:var(--ink);color:var(--tx);font:1rem/1.55 var(--ui);min-height:100dvh;-webkit-tap-highlight-color:transparent}
+    ::selection{background:var(--acc);color:var(--acc-ink)}
+    a{color:inherit}h1,h2,h3{text-wrap:balance;margin:0}p{text-wrap:pretty}
+    [hidden]{display:none!important}
+    :focus-visible{outline:3px solid var(--acc-ic);outline-offset:3px}
+    .wrap{width:100%;max-width:72rem;margin-inline:auto;padding-inline:max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))}
+    .wrap.narrow{max-width:48rem}
+    .skip{position:absolute;left:1rem;top:-4rem;z-index:1000;background:var(--acc);color:var(--acc-ink);padding:.7rem 1rem;border-radius:var(--r1);font-weight:700}
+    .skip:focus{top:max(1rem,env(safe-area-inset-top))}
+    .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .btn{min-height:48px;padding:0 1.25rem;border-radius:var(--r1);border:1px solid var(--line2);background:var(--ink3);color:var(--tx);font:600 1rem var(--ui);display:inline-flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;text-decoration:none;touch-action:manipulation;transition:transform 120ms var(--ease),border-color 150ms,background-color 150ms}
+    .btn:active{transform:scale(.97)}
+    .btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+    .btn.pri:focus-visible{outline-color:var(--tx)}
+    .btn.sm{min-height:44px;padding:0 .9rem;font-size:.9375rem}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    @media (hover:hover) and (pointer:fine){.btn:hover:not(:disabled){border-color:var(--tx)}.btn.pri:hover:not(:disabled){background:var(--acc-hi)}}
+    .ic{width:1.25rem;height:1.25rem;flex:none}
+    .top{display:flex;align-items:center;justify-content:space-between;min-height:4.25rem;gap:.75rem;padding-top:env(safe-area-inset-top)}
+    .logo{display:inline-flex;align-items:center;text-decoration:none;min-height:44px}
+    .logo img{height:38px;width:auto}
+    @media (min-width:36rem){.logo img{height:42px}}
+    .top-r{display:flex;gap:.4rem;align-items:center}
+    .hlink{text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:.35rem;padding-inline:.5rem;font-size:.9375rem;color:var(--mut)}
+    .hlink img{width:20px;height:20px}
+    @media (hover:hover) and (pointer:fine){.hlink:hover{color:var(--tx)}}
+    .chips ul{display:flex;gap:.5rem;list-style:none;margin:0 0 1rem;padding:.15rem 0;overflow-x:auto;scrollbar-width:none}
+    .chips ul::-webkit-scrollbar{display:none}
+    .chips a{min-height:44px;display:inline-flex;align-items:center;gap:.5rem;padding:0 1rem;border:1px solid var(--line);border-radius:999px;text-decoration:none;white-space:nowrap;font-weight:600;font-size:.9375rem;color:var(--mut);transition:border-color 150ms,color 150ms}
+    .chips a[aria-current]{background:var(--tx);color:var(--ink);border-color:var(--tx)}
+    @media (hover:hover) and (pointer:fine){.chips a:not([aria-current]):hover{color:var(--tx);border-color:var(--line2)}}
+    .foot{margin-top:5rem;border-top:1px solid var(--line);padding:2rem 0 calc(2rem + env(safe-area-inset-bottom));color:var(--mut)}
+    .foot ul{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;list-style:none;padding:0;margin:1rem 0 0}
+    .foot li a{display:inline-flex;min-height:44px;align-items:center}
+    .foot p{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0;color:var(--tx)}
+    .foot .hub-link{display:inline-flex;align-items:center;gap:.35rem;font-weight:700;color:var(--acc-ic);text-decoration:underline;text-underline-offset:3px}
+    #install{min-height:44px}
+    #toast{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));max-width:26rem;margin-inline:auto;background:var(--ink3);border:1px solid var(--acc);border-radius:var(--r1);padding:.75rem 1rem;display:flex;gap:1rem;align-items:center;justify-content:space-between;z-index:100}
+    #toast button{min-height:44px;padding:0 1rem;border:0;border-radius:8px;background:var(--acc);color:var(--acc-ink);font:700 1rem var(--ui)}
+    #ibar{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));max-width:34rem;margin-inline:auto;background:var(--ink3);border:1px solid var(--acc);border-radius:var(--r2);padding:1rem;display:grid;gap:.75rem;z-index:90}
+    #ibar p{margin:0}#ibar span{display:flex;gap:.5rem}
+    @view-transition{navigation:auto}
+    @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+  </style>
+  <script type="speculationrules" is:inline>{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-split" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="7" height="16" rx="1.5"/><rect x="13.5" y="4" width="7" height="16" rx="1.5"/><path d="M12 2v20" stroke-dasharray="2 3"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="10" height="12" rx="1.5"/><rect x="11" y="8.5" width="10" height="12" rx="1.5"/></symbol>
+    <symbol id="i-compress" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0-4 4m4-4 4 4M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4"/></symbol>
+    <symbol id="i-sign" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c3-6 5-9 6-9s-1 7 1 7 3-5 4-5 1 3 3 3 2-1 4-2M3 21h18"/></symbol>
+    <symbol id="i-stamp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 16h6M9.5 8.5h5"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class:list={["top","wrap",{ narrow }]}>
+    <a class="logo" href="/" aria-label="Zehnix-PDF home">
+      <img class="logo-dark" src="/logos/logo-horizontal-transparent-dark.svg" width="152" height="42" alt="Zehnix-PDF" />
+      <img class="logo-light" src="/logos/logo-horizontal-transparent-light.svg" width="152" height="42" alt="Zehnix-PDF" />
+    </a>
+    <span class="top-r">
+      <a class="hlink" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" title="Zehnix Hub">
+        <img class="logo-dark" src="/logos/zehnix-hub-dark.svg" width="20" height="20" alt="" />
+        <img class="logo-light" src="/logos/zehnix-hub-light.svg" width="20" height="20" alt="" />
+        <span>Hub</span>
+      </a>
+      {!tools && <a class="hlink" href="/#tools">Tools</a>}
+      <button id="theme-btn" class="btn sm" type="button" aria-label="Toggle light or dark theme"><svg class="ic" aria-hidden="true"><use href="#i-theme" /></svg></button>
+      <button id="install" class="btn sm" type="button" hidden>Install</button>
+    </span>
+  </header>
+  {tools && (
+    <nav class:list={["chips","wrap",{ narrow }]} aria-label="Tools"><ul>
+      {nav.map(([href, label, icon]) => (
+        <li><a href={href} aria-current={here === href ? "page" : undefined}><svg class="ic" aria-hidden="true"><use href={"#" + icon} /></svg>{label}</a></li>
+      ))}
+    </ul></nav>
+  )}
+  <slot />
+  <footer class="foot"><div class:list={["wrap",{ narrow }]}>
+    <p><svg class="ic" aria-hidden="true" style="color:var(--acc-ic)"><use href="#i-lock" /></svg>Files never leave your device. No accounts, no ads, no watermarks. Part of <a class="hub-link" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a>.</p>
+    <ul>{nav.map(([href, label]) => <li><a href={href}>{label}</a></li>)}<li><a href="/about">About and privacy</a></li><li><a href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a></li></ul>
+  </div></footer>
+  <div id="ibar" role="region" aria-label="Install Zehnix-PDF" hidden><p id="ibar-t"></p><span><button id="ibar-yes" class="btn pri sm" type="button">Install</button><button id="ibar-no" class="btn sm" type="button">Not now</button></span></div>
+  <div id="toast" role="status" hidden></div>
+  <script>import "../scripts/pwa";</script>
+</body>
+</html>
