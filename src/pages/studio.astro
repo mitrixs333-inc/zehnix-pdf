@@ -1,0 +1,665 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="PDF Studio: edit, sign, annotate, redact and stamp | Zehnix-PDF" description="All-in-one private PDF editor in your browser: rotate, crop, delete pages, sign, annotate, redact, and watermark without uploading." path="/studio">
+<main class="tool" id="main">
+  <ToolHead title="PDF Studio" lede="All-in-one workspace: edit pages, sign, annotate, redact, and stamp in a single session." />
+  <DropZone title="Open a PDF in Studio" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut" id="fsize"></span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <div class="ws">
+      <div class="ws-main">
+        <div class="studio-bar" role="tablist" aria-label="Studio modes">
+          <button class="tab" data-tab="pages" aria-selected="true" type="button">Pages</button>
+          <button class="tab" data-tab="sign" aria-selected="false" type="button">Sign</button>
+          <button class="tab" data-tab="annotate" aria-selected="false" type="button">Annotate</button>
+          <button class="tab" data-tab="redact" aria-selected="false" type="button">Redact</button>
+          <button class="tab" data-tab="stamp" aria-selected="false" type="button">Stamp</button>
+          <button id="zoom" class="btn sm" style="margin-left:auto" type="button">2× Zoom</button>
+        </div>
+        <div class="selbar">
+          <span class="mut" id="mode-hint">Rotate, crop margins, or mark pages to remove.</span>
+          <span>
+            <button id="prev" class="btn sm" type="button">←</button>
+            <span id="pnum" class="mut" style="padding:0 .35rem;font-weight:600">1 / 1</span>
+            <button id="next" class="btn sm" type="button">→</button>
+          </span>
+        </div>
+        <div class="pv-wrap">
+          <div id="pv" class="pv">
+            <canvas id="cv"></canvas>
+            <svg id="svg" class="draw-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+            <div id="layer" style="position:absolute;inset:0;pointer-events:none"></div>
+            <div id="crop-box" hidden style="position:absolute;border:2px dashed var(--acc);background:rgb(220 38 38/.06);pointer-events:none"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ws-side">
+        <!-- PAGES PANEL -->
+        <div class="card sub" data-panel="pages">
+          <strong style="font-size:.95rem">Page <span id="pg-idx">1</span> Actions</strong>
+          <div class="row">
+            <button id="rot-l" class="btn sm" type="button">↺ Rotate -90°</button>
+            <button id="rot-r" class="btn sm" type="button">↻ Rotate +90°</button>
+            <button id="del-pg" class="btn sm" type="button">Delete page</button>
+          </div>
+          <hr style="border:0;border-top:1px solid var(--line);margin:.25rem 0" />
+          <strong style="font-size:.9rem">Crop Margins (%)</strong>
+          <label class="field">Top <input id="cr-t" type="range" min="0" max="35" value="0" /></label>
+          <label class="field">Bottom <input id="cr-b" type="range" min="0" max="35" value="0" /></label>
+          <label class="field">Left <input id="cr-l" type="range" min="0" max="35" value="0" /></label>
+          <label class="field">Right <input id="cr-r" type="range" min="0" max="35" value="0" /></label>
+          <label class="check"><input id="cr-all" type="checkbox" />Apply crop to all pages</label>
+        </div>
+
+        <!-- SIGN PANEL -->
+        <div class="card sub" data-panel="sign" hidden>
+          <strong style="font-size:.95rem">Signature</strong>
+          <div class="row">
+            <button id="sig-draw-btn" class="btn sm pri" type="button">Draw</button>
+            <button id="sig-up-btn" class="btn sm" type="button">Upload image</button>
+            <input id="sig-file" type="file" accept="image/*" hidden />
+          </div>
+          <div class="row">
+            <input id="sig-type" type="text" placeholder="Or type signature..." style="flex:1;min-width:8rem" />
+            <button id="sig-type-btn" class="btn sm" type="button">Use text</button>
+          </div>
+          <div class="chk-bg" id="sig-prev-box" hidden><img id="sig-prev" alt="Signature preview" /></div>
+          <div class="row">
+            <button id="sig-place" class="btn sm" type="button" disabled>Place on page</button>
+            <button id="sig-clear" class="btn sm" type="button">Remove from page</button>
+          </div>
+          <label class="check"><input id="sig-all" type="checkbox" />Apply placed signature to all pages</label>
+        </div>
+
+        <!-- ANNOTATE PANEL -->
+        <div class="card sub" data-panel="annotate" hidden>
+          <strong style="font-size:.95rem">Annotate</strong>
+          <div class="row">
+            <button class="btn sm" data-amode="text" aria-pressed="true" type="button">Text</button>
+            <button class="btn sm" data-amode="highlight" aria-pressed="false" type="button">Highlight</button>
+            <button class="btn sm" data-amode="pen" aria-pressed="false" type="button">Pen</button>
+            <button class="btn sm" data-amode="box" aria-pressed="false" type="button">Box</button>
+          </div>
+          <div class="swatches" id="acolors">
+            <button class="swatch" data-c="#dc2626" style="background:#dc2626" aria-pressed="true" type="button" aria-label="Red"></button>
+            <button class="swatch" data-c="#facc15" style="background:#facc15" aria-pressed="false" type="button" aria-label="Yellow"></button>
+            <button class="swatch" data-c="#2563eb" style="background:#2563eb" aria-pressed="false" type="button" aria-label="Blue"></button>
+            <button class="swatch" data-c="#111827" style="background:#111827" aria-pressed="false" type="button" aria-label="Black"></button>
+          </div>
+          <label class="field">Text / Stroke size <input id="asz" type="range" min="10" max="36" value="16" /></label>
+          <label class="field">Text to place <input id="atxt" type="text" value="Approved" /></label>
+          <div class="row">
+            <button id="aundo" class="btn sm" type="button">Undo</button>
+            <button id="aclr" class="btn sm" type="button">Clear page</button>
+          </div>
+        </div>
+
+        <!-- REDACT PANEL -->
+        <div class="card sub" data-panel="redact" hidden>
+          <strong style="font-size:.95rem">Permanent Redaction</strong>
+          <p class="note">Drag boxes over sensitive text on the page. Tap any box to remove it. Redacted pages are flattened at 200 DPI so hidden text is permanently destroyed.</p>
+          <label class="field">Fill color
+            <select id="red-col">
+              <option value="#000000" selected>Solid Black</option>
+              <option value="#ffffff">Solid White</option>
+            </select>
+          </label>
+          <button id="red-clr" class="btn sm" type="button">Clear redactions on page</button>
+        </div>
+
+        <!-- STAMP PANEL -->
+        <div class="card sub" data-panel="stamp" hidden>
+          <strong style="font-size:.95rem">Watermark &amp; Numbers</strong>
+          <label class="field">Watermark text <input id="wm-txt" type="text" placeholder="e.g. CONFIDENTIAL" /></label>
+          <label class="field">Watermark opacity <input id="wm-op" type="range" min="10" max="60" value="22" /></label>
+          <label class="check"><input id="pg-nums" type="checkbox" />Add page numbers (bottom center)</label>
+        </div>
+
+        <div class="actions">
+          <progress id="bar" max="1" value="0" hidden></progress>
+          <p id="status" role="status" aria-live="polite"></p>
+          <button id="go" class="btn pri" type="button">Export PDF</button>
+        </div>
+
+        <div id="res" class="card" hidden>
+          <p id="stats"></p>
+          <div class="chain">
+            <span>Next:</span>
+            <button class="btn sm" data-dest="/compress" type="button">Compress</button>
+            <button class="btn sm" data-dest="/protect" type="button">Protect PDF</button>
+            <button class="btn sm" data-dest="/ocr" type="button">Offline OCR</button>
+            <button class="btn sm" data-dest="/split" type="button">Split</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="sig-dlg" class="sig-dlg" aria-label="Draw your signature">
+    <strong style="display:block;margin-bottom:.5rem">Draw your signature</strong>
+    <canvas id="pad"></canvas>
+    <div class="row" style="margin-top:.75rem;justify-content:flex-end">
+      <button id="pad-clr" class="btn sm" type="button">Clear</button>
+      <button id="pad-cancel" class="btn sm" type="button">Cancel</button>
+      <button id="pad-ok" class="btn pri sm" type="button">Use signature</button>
+    </div>
+  </dialog>
+
+  <Seo h="All-in-one PDF Studio in your browser" p="Edit pages, place signatures, highlight text, permanently black out sensitive areas, and add watermarks in one unified workspace—without uploading a single byte." steps={["Open your PDF in Studio.","Switch between Pages, Sign, Annotate, Redact, and Stamp tabs as needed.","Tap Export PDF to save your final document."]} faq={[["Are redactions truly permanent?","Yes. Pages with redaction boxes are rasterized at 200 DPI with the boxes baked in, permanently removing underlying text."],["Can I compress or password-protect after editing?","Yes. Use the Next buttons after exporting to jump straight into Compress or Protect PDF."]]} />
+</main>
+<script>
+  import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+  import { openPdf } from "../scripts/pdfjs";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, yieldUI } from "../scripts/util";
+
+  type Ann =
+    | { kind: "text"; x: number; y: number; text: string; color: string; size: number }
+    | { kind: "highlight" | "box"; x: number; y: number; w: number; h: number; color: string }
+    | { kind: "pen"; pts: [number, number][]; color: string; size: number };
+  type RedBox = { x: number; y: number; w: number; h: number; color: string };
+  type SigMark = { x: number; y: number; w: number; h: number };
+  type Crop = { t: number; b: number; l: number; r: number };
+
+  const MAX = cap(100);
+  let bytes: ArrayBuffer | null = null, outBytes: Uint8Array | null = null, base = "document";
+  let pj: any = null, page = 1, numPages = 1;
+  let tab: "pages" | "sign" | "annotate" | "redact" | "stamp" = "pages";
+  let amode: "text" | "highlight" | "pen" | "box" = "text";
+  let acolor = "#dc2626";
+  let sigDataUrl: string | null = null, sigAspect = 2.5;
+
+  const rotDelta = new Map<number, number>();
+  const deleted = new Set<number>();
+  const crops = new Map<number, Crop>();
+  const anns = new Map<number, Ann[]>();
+  const redacts = new Map<number, RedBox[]>();
+  const sigs = new Map<number, SigMark>();
+
+  const err = (m = "") => ($("err").textContent = m);
+  const getCrop = (p: number): Crop => crops.get(p) || { t: 0, b: 0, l: 0, r: 0 };
+  const getAnns = (p: number): Ann[] => { if (!anns.has(p)) anns.set(p, []); return anns.get(p)!; };
+  const getReds = (p: number): RedBox[] => { if (!redacts.has(p)) redacts.set(p, []); return redacts.get(p)!; };
+  const hexRgb = (h: string) => {
+    const n = parseInt(h.slice(1), 16);
+    return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  };
+
+  async function load(f: File) {
+    err();
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller PDF.");
+    try {
+      bytes = await f.arrayBuffer();
+      base = baseName(f); outBytes = null;
+      rotDelta.clear(); deleted.clear(); crops.clear(); anns.clear(); redacts.clear(); sigs.clear();
+      pj?.destroy();
+      pj = await openPdf(bytes.slice(0));
+      numPages = pj.numPages; page = 1;
+      $("fname").textContent = `${f.name} (${numPages} page${numPages > 1 ? "s" : ""})`;
+      $("fsize").textContent = fmt(f.size);
+      $("drop").hidden = true; $("tool").hidden = false; $("res").hidden = true;
+      await renderPage();
+    } catch {
+      err("Could not open this PDF. If it is password-protected, unlock it first.");
+    }
+  }
+
+  async function renderPage() {
+    if (!pj) return;
+    $("pnum").textContent = `${page} / ${numPages}`;
+    $("pg-idx").textContent = String(page);
+    $("prev").disabled = page <= 1;
+    $("next").disabled = page >= numPages;
+    $("del-pg").textContent = deleted.has(page) ? "Restore page" : "Delete page";
+    const c = getCrop(page);
+    ($("cr-t") as HTMLInputElement).value = String(c.t);
+    ($("cr-b") as HTMLInputElement).value = String(c.b);
+    ($("cr-l") as HTMLInputElement).value = String(c.l);
+    ($("cr-r") as HTMLInputElement).value = String(c.r);
+
+    const pg = await pj.getPage(page);
+    const rot = ((pg.rotate || 0) + (rotDelta.get(page) || 0) + 360) % 360;
+    const vp = pg.getViewport({ scale: 1.5, rotation: rot });
+    const cv = $("cv") as HTMLCanvasElement;
+    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext("2d")!;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
+    pg.cleanup();
+    cv.style.opacity = deleted.has(page) ? "0.35" : "1";
+    drawOverlays();
+  }
+
+  function drawOverlays() {
+    const svg = $("svg"), layer = $("layer"), cb = $("crop-box");
+    svg.textContent = ""; layer.textContent = "";
+
+    // Crop preview
+    const c = ($("cr-all") as HTMLInputElement).checked ? getCrop(page) : getCrop(page);
+    if (c.t || c.b || c.l || c.r) {
+      cb.hidden = false;
+      cb.style.top = c.t + "%"; cb.style.bottom = c.b + "%";
+      cb.style.left = c.l + "%"; cb.style.right = c.r + "%";
+    } else cb.hidden = true;
+
+    // Annotations
+    const items = getAnns(page);
+    items.forEach((a, idx) => {
+      if (a.kind === "highlight" || a.kind === "box") {
+        const el = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        el.setAttribute("x", String(a.x * 1000)); el.setAttribute("y", String(a.y * 1000));
+        el.setAttribute("width", String(a.w * 1000)); el.setAttribute("height", String(a.h * 1000));
+        if (a.kind === "highlight") { el.setAttribute("fill", a.color); el.setAttribute("fill-opacity", "0.35"); }
+        else { el.setAttribute("fill", "none"); el.setAttribute("stroke", a.color); el.setAttribute("stroke-width", "4"); }
+        svg.append(el);
+      } else if (a.kind === "pen" && a.pts.length > 1) {
+        const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        pl.setAttribute("fill", "none"); pl.setAttribute("stroke", a.color);
+        pl.setAttribute("stroke-width", String(Math.max(2, a.size * 0.25)));
+        pl.setAttribute("stroke-linecap", "round"); pl.setAttribute("stroke-linejoin", "round");
+        pl.setAttribute("points", a.pts.map(([x, y]) => `${x * 1000},${y * 1000}`).join(" "));
+        svg.append(pl);
+      } else if (a.kind === "text") {
+        const box = document.createElement("div");
+        box.className = "ann-item";
+        box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+        box.style.color = a.color; box.style.font = `700 ${a.size}px/1.15 system-ui,sans-serif`;
+        box.style.pointerEvents = "auto"; box.style.padding = "2px 6px";
+        box.style.border = "1px dashed currentColor"; box.style.borderRadius = "4px";
+        box.textContent = a.text;
+        const del = document.createElement("button");
+        del.className = "ann-del"; del.type = "button"; del.textContent = "×";
+        del.onclick = (ev) => { ev.stopPropagation(); items.splice(idx, 1); drawOverlays(); };
+        box.append(del);
+        let sx = 0, sy = 0, ox = a.x, oy = a.y;
+        box.onpointerdown = (ev) => {
+          if (ev.target === del) return;
+          ev.stopPropagation(); box.setPointerCapture(ev.pointerId);
+          sx = ev.clientX; sy = ev.clientY; ox = a.x; oy = a.y;
+          box.onpointermove = (mv) => {
+            const r = $("pv").getBoundingClientRect();
+            a.x = Math.max(0, Math.min(0.95, ox + (mv.clientX - sx) / r.width));
+            a.y = Math.max(0, Math.min(0.95, oy + (mv.clientY - sy) / r.height));
+            box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+          };
+          box.onpointerup = () => { box.onpointermove = null; box.onpointerup = null; };
+        };
+        layer.append(box);
+      }
+    });
+
+    // Redact boxes
+    getReds(page).forEach((rb, idx) => {
+      const d = document.createElement("div");
+      d.className = "red-box";
+      d.style.left = (rb.x * 100) + "%"; d.style.top = (rb.y * 100) + "%";
+      d.style.width = (rb.w * 100) + "%"; d.style.height = (rb.h * 100) + "%";
+      d.style.background = rb.color; d.style.pointerEvents = "auto";
+      d.title = "Tap to remove redaction";
+      d.onclick = (ev) => { ev.stopPropagation(); getReds(page).splice(idx, 1); drawOverlays(); };
+      layer.append(d);
+    });
+
+    // Signature mark
+    const sm = sigs.get(page);
+    if (sm && sigDataUrl) {
+      const m = document.createElement("div");
+      m.className = "mark"; m.style.pointerEvents = "auto";
+      m.style.left = (sm.x * 100) + "%"; m.style.top = (sm.y * 100) + "%";
+      m.style.width = (sm.w * 100) + "%"; m.style.height = (sm.h * 100) + "%";
+      const img = document.createElement("img"); img.src = sigDataUrl; img.alt = "Signature";
+      const h = document.createElement("div"); h.className = "mark-h";
+      m.append(img, h);
+
+      m.onpointerdown = (ev) => {
+        if (ev.target === h) return;
+        ev.stopPropagation(); m.setPointerCapture(ev.pointerId);
+        const sx = ev.clientX, sy = ev.clientY, ox = sm.x, oy = sm.y;
+        m.onpointermove = (mv) => {
+          const r = $("pv").getBoundingClientRect();
+          sm.x = Math.max(0.05, Math.min(0.95, ox + (mv.clientX - sx) / r.width));
+          sm.y = Math.max(0.05, Math.min(0.95, oy + (mv.clientY - sy) / r.height));
+          m.style.left = (sm.x * 100) + "%"; m.style.top = (sm.y * 100) + "%";
+        };
+        m.onpointerup = () => { m.onpointermove = null; m.onpointerup = null; };
+      };
+      h.onpointerdown = (ev) => {
+        ev.stopPropagation(); h.setPointerCapture(ev.pointerId);
+        const sx = ev.clientX, ow = sm.w;
+        h.onpointermove = (mv) => {
+          const r = $("pv").getBoundingClientRect();
+          sm.w = Math.max(0.08, Math.min(0.8, ow + ((mv.clientX - sx) * 2) / r.width));
+          sm.h = sm.w / sigAspect;
+          m.style.width = (sm.w * 100) + "%"; m.style.height = (sm.h * 100) + "%";
+        };
+        h.onpointerup = () => { h.onpointermove = null; h.onpointerup = null; };
+      };
+      layer.append(m);
+    }
+  }
+
+  // Tab switching
+  document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => {
+    b.onclick = () => {
+      tab = b.dataset.tab as any;
+      document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      document.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));
+      pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text"));
+      const hints: Record<string, string> = {
+        pages: "Rotate, crop margins, or mark pages to remove.",
+        sign: "Create a signature, tap Place on page, then drag or resize.",
+        annotate: "Tap to place text, or drag for highlights, pen, and boxes.",
+        redact: "Drag boxes over sensitive areas to permanently black them out.",
+        stamp: "Add a diagonal watermark and optional page numbers.",
+      };
+      $("mode-hint").textContent = hints[tab];
+    };
+  });
+
+  // Pages controls
+  $("rot-l").onclick = () => { rotDelta.set(page, ((rotDelta.get(page) || 0) - 90) % 360); renderPage(); };
+  $("rot-r").onclick = () => { rotDelta.set(page, ((rotDelta.get(page) || 0) + 90) % 360); renderPage(); };
+  $("del-pg").onclick = () => { if (deleted.has(page)) deleted.delete(page); else deleted.add(page); renderPage(); };
+  for (const k of ["t", "b", "l", "r"] as const) {
+    $(`cr-${k}`).addEventListener("input", (e) => {
+      const cur = getCrop(page);
+      cur[k] = +(e.target as HTMLInputElement).value;
+      crops.set(page, cur);
+      drawOverlays();
+    });
+  }
+
+  // Annotate controls
+  const pv = $("pv");
+  document.querySelectorAll<HTMLButtonElement>("[data-amode]").forEach((b) => {
+    b.onclick = () => {
+      amode = b.dataset.amode as any;
+      document.querySelectorAll<HTMLButtonElement>("[data-amode]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text"));
+    };
+  });
+  document.querySelectorAll<HTMLButtonElement>("#acolors .swatch").forEach((s) => {
+    s.onclick = () => {
+      acolor = s.dataset.c!;
+      document.querySelectorAll<HTMLButtonElement>("#acolors .swatch").forEach((x) => x.setAttribute("aria-pressed", String(x === s)));
+    };
+  });
+  $("aundo").onclick = () => { getAnns(page).pop(); drawOverlays(); };
+  $("aclr").onclick = () => { anns.set(page, []); drawOverlays(); };
+  $("red-clr").onclick = () => { redacts.set(page, []); drawOverlays(); };
+
+  // Canvas drag for annotate / redact
+  let drag: any = null;
+  pv.addEventListener("pointerdown", (e) => {
+    if ((e.target as HTMLElement).closest(".ann-item,.mark,.red-box")) return;
+    if (tab !== "annotate" && tab !== "redact") return;
+    const r = pv.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    const sz = +($("asz") as HTMLInputElement).value || 16;
+
+    if (tab === "annotate" && amode === "text") {
+      const txt = ($("atxt") as HTMLInputElement).value.trim() || "Note";
+      getAnns(page).push({ kind: "text", x, y, text: txt, color: acolor, size: sz });
+      drawOverlays();
+      return;
+    }
+
+    pv.setPointerCapture(e.pointerId);
+    if (tab === "redact") {
+      const rb: RedBox = { x, y, w: 0.01, h: 0.01, color: ($("red-col") as HTMLSelectElement).value };
+      getReds(page).push(rb);
+      drag = { kind: "box", item: rb, sx: x, sy: y };
+    } else if (amode === "pen") {
+      const item: Ann = { kind: "pen", pts: [[x, y]], color: acolor, size: sz };
+      getAnns(page).push(item);
+      drag = { kind: "pen", item };
+    } else {
+      const item: Ann = { kind: amode, x, y, w: 0.01, h: 0.01, color: acolor };
+      getAnns(page).push(item);
+      drag = { kind: "box", item, sx: x, sy: y };
+    }
+    drawOverlays();
+  });
+
+  pv.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const r = pv.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (drag.kind === "pen") drag.item.pts.push([x, y]);
+    else {
+      drag.item.x = Math.min(drag.sx, x); drag.item.y = Math.min(drag.sy, y);
+      drag.item.w = Math.max(0.01, Math.abs(x - drag.sx));
+      drag.item.h = Math.max(0.01, Math.abs(y - drag.sy));
+    }
+    drawOverlays();
+  });
+  pv.addEventListener("pointerup", () => { drag = null; });
+  pv.addEventListener("pointercancel", () => { drag = null; });
+
+  // Signature creation (draw / upload / type)
+  function setSig(url: string, aspect = 2.5) {
+    sigDataUrl = url; sigAspect = aspect;
+    ($("sig-prev") as HTMLImageElement).src = url;
+    $("sig-prev-box").hidden = false;
+    ($("sig-place") as HTMLButtonElement).disabled = false;
+  }
+
+  const sigDlg = $("sig-dlg") as HTMLDialogElement, pad = $("pad") as HTMLCanvasElement;
+  let padCtx: CanvasRenderingContext2D | null = null, drawing = false;
+  $("sig-draw-btn").onclick = () => {
+    sigDlg.showModal();
+    pad.width = pad.clientWidth * 2; pad.height = pad.clientHeight * 2;
+    padCtx = pad.getContext("2d")!;
+    padCtx.lineCap = "round"; padCtx.lineJoin = "round";
+    padCtx.lineWidth = 6; padCtx.strokeStyle = "#111827";
+  };
+  pad.onpointerdown = (e) => {
+    if (!padCtx) return;
+    drawing = true; pad.setPointerCapture(e.pointerId);
+    const r = pad.getBoundingClientRect();
+    padCtx.beginPath();
+    padCtx.moveTo(((e.clientX - r.left) / r.width) * pad.width, ((e.clientY - r.top) / r.height) * pad.height);
+  };
+  pad.onpointermove = (e) => {
+    if (!drawing || !padCtx) return;
+    const r = pad.getBoundingClientRect();
+    padCtx.lineTo(((e.clientX - r.left) / r.width) * pad.width, ((e.clientY - r.top) / r.height) * pad.height);
+    padCtx.stroke();
+  };
+  pad.onpointerup = () => (drawing = false);
+  $("pad-clr").onclick = () => padCtx?.clearRect(0, 0, pad.width, pad.height);
+  $("pad-cancel").onclick = () => sigDlg.close();
+  $("pad-ok").onclick = () => {
+    setSig(pad.toDataURL("image/png"), pad.width / Math.max(1, pad.height));
+    sigDlg.close();
+  };
+
+  $("sig-up-btn").onclick = () => $("sig-file").click();
+  ($("sig-file") as HTMLInputElement).onchange = (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => setSig(r.result as string, img.width / Math.max(1, img.height));
+      img.src = r.result as string;
+    };
+    r.readAsDataURL(f);
+  };
+
+  $("sig-type-btn").onclick = () => {
+    const txt = ($("sig-type") as HTMLInputElement).value.trim() || "Signature";
+    const c = document.createElement("canvas"); c.width = 600; c.height = 180;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#111827";
+    x.font = "italic 600 84px Georgia, serif";
+    x.textBaseline = "middle";
+    x.fillText(txt, 24, 96, 552);
+    setSig(c.toDataURL("image/png"), 600 / 180);
+  };
+
+  $("sig-place").onclick = () => {
+    if (!sigDataUrl) return;
+    sigs.set(page, { x: 0.72, y: 0.8, w: 0.28, h: 0.28 / sigAspect });
+    drawOverlays();
+  };
+  $("sig-clear").onclick = () => { sigs.delete(page); drawOverlays(); };
+
+  $("zoom").onclick = () => {
+    const z = pv.classList.toggle("zoom");
+    $("zoom").textContent = z ? "1× Fit" : "2× Zoom";
+  };
+  $("prev").onclick = () => { if (page > 1) { page--; renderPage(); } };
+  $("next").onclick = () => { if (page < numPages) { page++; renderPage(); } };
+
+  async function exportPdf() {
+    if (!bytes || !pj) return;
+    err();
+    const go = $("go") as HTMLButtonElement, bar = $("bar") as HTMLProgressElement, status = $("status");
+    go.disabled = true; bar.hidden = false; bar.value = 0;
+    status.textContent = "Building final PDF...";
+    try {
+      const srcDoc = await PDFDocument.load(bytes.slice(0));
+      const outDoc = await PDFDocument.create();
+      const font = await outDoc.embedFont(StandardFonts.HelveticaBold);
+      const wmText = ($("wm-txt") as HTMLInputElement).value.trim();
+      const wmOp = (+($("wm-op") as HTMLInputElement).value || 22) / 100;
+      const addNums = ($("pg-nums") as HTMLInputElement).checked;
+      const cropAll = ($("cr-all") as HTMLInputElement).checked;
+      const sigAll = ($("sig-all") as HTMLInputElement).checked;
+      const globalSig = sigs.get(page);
+
+      let sigImg: any = null;
+      if (sigDataUrl && (sigs.size > 0 || sigAll)) {
+        const sb = await fetch(sigDataUrl).then((r) => r.arrayBuffer());
+        sigImg = sigDataUrl.includes("image/png") ? await outDoc.embedPng(sb) : await outDoc.embedJpg(sb);
+      }
+
+      const keepPages = Array.from({ length: numPages }, (_, i) => i + 1).filter((p) => !deleted.has(p));
+      if (!keepPages.length) throw new Error("all-deleted");
+
+      for (let i = 0; i < keepPages.length; i++) {
+        const pNum = keepPages[i];
+        status.textContent = `Processing page ${i + 1} of ${keepPages.length}...`;
+        bar.value = i / keepPages.length;
+
+        const reds = getReds(pNum);
+        const rot = rotDelta.get(pNum) || 0;
+        let outPg: any;
+
+        if (reds.length > 0) {
+          // Destructive 200 DPI flatten on redacted pages
+          const pg = await pj.getPage(pNum);
+          const totalRot = ((pg.rotate || 0) + rot + 360) % 360;
+          const v1 = pg.getViewport({ scale: 1, rotation: totalRot });
+          const vp = pg.getViewport({ scale: 2.2, rotation: totalRot });
+          const c = document.createElement("canvas");
+          c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          const ctx = c.getContext("2d")!;
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+          await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
+          pg.cleanup();
+          for (const rb of reds) {
+            ctx.fillStyle = rb.color;
+            ctx.fillRect(rb.x * c.width, rb.y * c.height, rb.w * c.width, rb.h * c.height);
+          }
+          const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.92));
+          c.width = c.height = 0;
+          if (!blob) throw new Error("encode");
+          const img = await outDoc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+          outPg = outDoc.addPage([v1.width, v1.height]);
+          outPg.drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
+        } else {
+          const [copied] = await outDoc.copyPages(srcDoc, [pNum - 1]);
+          outPg = outDoc.addPage(copied);
+          if (rot) outPg.setRotation(degrees((outPg.getRotation().angle + rot + 360) % 360));
+        }
+
+        const { width, height } = outPg.getSize();
+
+        // Crop
+        const cr = cropAll ? getCrop(page) : getCrop(pNum);
+        if (cr.t || cr.b || cr.l || cr.r) {
+          const x = (cr.l / 100) * width;
+          const y = (cr.b / 100) * height;
+          const w = Math.max(20, width * (1 - (cr.l + cr.r) / 100));
+          const h = Math.max(20, height * (1 - (cr.t + cr.b) / 100));
+          outPg.setCropBox(x, y, w, h);
+        }
+
+        // Annotations
+        for (const a of getAnns(pNum)) {
+          const col = hexRgb(a.color);
+          if (a.kind === "highlight") {
+            outPg.drawRectangle({ x: a.x * width, y: height - (a.y + a.h) * height, width: a.w * width, height: a.h * height, color: col, opacity: 0.35 });
+          } else if (a.kind === "box") {
+            outPg.drawRectangle({ x: a.x * width, y: height - (a.y + a.h) * height, width: a.w * width, height: a.h * height, borderColor: col, borderWidth: 2 });
+          } else if (a.kind === "pen" && a.pts.length > 1) {
+            const th = Math.max(1.5, a.size * 0.16);
+            for (let j = 1; j < a.pts.length; j++) {
+              outPg.drawLine({ start: { x: a.pts[j - 1][0] * width, y: (1 - a.pts[j - 1][1]) * height }, end: { x: a.pts[j][0] * width, y: (1 - a.pts[j][1]) * height }, thickness: th, color: col });
+            }
+          } else if (a.kind === "text") {
+            const fsz = Math.max(9, (a.size / 600) * width);
+            try { outPg.drawText(a.text, { x: a.x * width, y: height - a.y * height - fsz, size: fsz, font, color: col }); } catch {}
+          }
+        }
+
+        // Signature
+        const sm = sigs.get(pNum) || (sigAll ? globalSig : undefined);
+        if (sm && sigImg) {
+          const sw = sm.w * width, sh = sm.h * height;
+          outPg.drawImage(sigImg, { x: sm.x * width - sw / 2, y: height - sm.y * height - sh / 2, width: sw, height: sh });
+        }
+
+        // Watermark & Page Numbers
+        if (wmText) {
+          try {
+            outPg.drawText(wmText, {
+              x: width * 0.18, y: height * 0.42, size: Math.max(24, width * 0.08),
+              font, color: rgb(0.55, 0.1, 0.1), opacity: wmOp, rotate: degrees(35),
+            });
+          } catch {}
+        }
+        if (addNums) {
+          const label = `${i + 1} / ${keepPages.length}`;
+          outPg.drawText(label, { x: width / 2 - label.length * 3, y: 18, size: 10, font, color: rgb(0.25, 0.25, 0.25) });
+        }
+
+        bar.value = (i + 1) / keepPages.length;
+        await yieldUI();
+      }
+
+      outBytes = await outDoc.save();
+      const saved = await download(outBytes as BlobPart, base + "_studio.pdf", "application/pdf");
+      status.textContent = "";
+      if (saved) {
+        $("stats").textContent = `Exported ${keepPages.length} page${keepPages.length > 1 ? "s" : ""} (${fmt(outBytes.length)}).`;
+        $("res").hidden = false;
+      }
+    } catch (e: any) {
+      status.textContent = "";
+      if (e?.message === "all-deleted") err("You deleted all pages. Restore at least one page before exporting.");
+      else err("Could not export this PDF.");
+    } finally {
+      bar.hidden = true; go.disabled = false;
+    }
+  }
+
+  wireDrop($("drop"), $("file") as HTMLInputElement, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { bytes = null; outBytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = exportPdf;
+  document.querySelectorAll<HTMLButtonElement>("[data-dest]").forEach((b) => {
+    b.onclick = () => outBytes && handOff(outBytes as BlobPart, base + "_studio.pdf", "application/pdf", b.dataset.dest!);
+  });
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

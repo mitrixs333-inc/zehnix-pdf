@@ -1,0 +1,269 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="Offline OCR for scanned PDFs and images, free and private | Zehnix-PDF" description="Extract text from scanned PDFs or photos and create searchable PDFs right in your browser. Nothing is uploaded." path="/ocr" narrow>
+<main class="tool" id="main">
+  <ToolHead title="Offline OCR" lede="Recognize text from scanned PDFs or images and save a searchable PDF or plain text file." />
+  <DropZone title="Choose a scanned PDF or image" hint="PDF, JPG, PNG or WebP. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf,image/*" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut" id="fsize"></span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <div class="card sub">
+      <div class="row" style="gap:1rem">
+        <label class="field" style="flex:1;min-width:11rem">Language
+          <select id="lang">
+            <option value="eng" selected>English (eng)</option>
+            <option value="urd">Urdu (urd)</option>
+            <option value="ara">Arabic (ara)</option>
+            <option value="spa">Spanish (spa)</option>
+            <option value="fra">French (fra)</option>
+            <option value="deu">German (deu)</option>
+            <option value="hin">Hindi (hin)</option>
+            <option value="chi_sim">Chinese Simplified (chi_sim)</option>
+          </select>
+        </label>
+        <label class="field" style="flex:1;min-width:11rem">Scan quality
+          <select id="dpi">
+            <option value="1.8" selected>Balanced (130 DPI, fast)</option>
+            <option value="2.5">High (180 DPI, small text)</option>
+          </select>
+        </label>
+      </div>
+      <label id="rng-wrap" class="field">Pages to scan <input id="rng" type="text" value="all" placeholder="e.g. all or 1-3, 5" /></label>
+      <p class="note">First use of a language downloads its ~4–12 MB OCR model once and caches it on your device for offline use.</p>
+    </div>
+    <div class="actions">
+      <progress id="bar" max="1" value="0" hidden></progress>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div class="row" style="margin:0">
+        <button id="go" class="btn pri" type="button">Run OCR</button>
+        <button id="cancel" class="btn" type="button" hidden>Cancel</button>
+      </div>
+    </div>
+    <div id="out" class="card sub" hidden>
+      <div class="selbar" style="margin:0">
+        <h2 style="font-size:1.05rem">Extracted text</h2>
+        <span>
+          <button id="copy" class="btn sm" type="button">Copy text</button>
+          <button id="dl-txt" class="btn sm" type="button">Save .txt</button>
+          <button id="dl-pdf" class="btn pri sm" type="button">Save Searchable PDF</button>
+        </span>
+      </div>
+      <textarea id="txt" readonly aria-label="Extracted OCR text"></textarea>
+      <div class="chain">
+        <span>Next:</span>
+        <button class="btn sm" data-dest="/studio" type="button">Open in Studio</button>
+        <button class="btn sm" data-dest="/compress" type="button">Compress PDF</button>
+        <button class="btn sm" data-dest="/annotate" type="button">Annotate</button>
+      </div>
+    </div>
+  </section>
+  <Seo h="Private offline OCR in your browser" p="Turn scanned documents, receipts, and camera photos into selectable, searchable text without uploading sensitive pages to cloud OCR servers." steps={["Choose a scanned PDF or image.","Pick the document language and pages.","Tap Run OCR, then copy the text or save a Searchable PDF."]} faq={[["Does it work without internet?","Yes. After a language model is used once, it is cached locally in your browser's IndexedDB and works offline."],["Why are some non-Latin Searchable PDFs image-only?","Plain text and .txt export support full Unicode (Urdu, Arabic, Hindi, Chinese). Searchable PDF embeds invisible selectable text for Latin scripts."]]} />
+</main>
+<script>
+  import { createWorker } from "tesseract.js";
+  import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+  import { openPdf } from "../scripts/pdfjs";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, yieldUI } from "../scripts/util";
+
+  const MAX = cap(100);
+  let file: File | null = null, base = "document", totalPages = 1, cancelled = false;
+  let searchablePdf: Uint8Array | null = null, plainText = "";
+  const err = (m = "") => ($("err").textContent = m);
+
+  function parsePages(raw: string, max: number): number[] {
+    const t = raw.trim().toLowerCase();
+    if (!t || t === "all") return Array.from({ length: max }, (_, i) => i + 1);
+    const set = new Set<number>();
+    for (const part of t.split(",")) {
+      const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+      if (!m) continue;
+      const a = Math.max(1, Math.min(max, +m[1]));
+      const b = Math.max(1, Math.min(max, +(m[2] ?? m[1])));
+      for (let i = Math.min(a, b); i <= Math.max(a, b); i++) set.add(i);
+    }
+    return [...set].sort((a, b) => a - b);
+  }
+
+  async function load(f: File) {
+    err();
+    if (!isPdf(f) && !f.type.startsWith("image/")) return err("Please choose a PDF or image file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller file.");
+    file = f; base = baseName(f); searchablePdf = null; plainText = "";
+    $("fname").textContent = f.name; $("fsize").textContent = fmt(f.size);
+    $("out").hidden = true; $("drop").hidden = true; $("tool").hidden = false;
+    if (isPdf(f)) {
+      try {
+        const pj = await openPdf(await f.arrayBuffer());
+        totalPages = pj.numPages;
+        await pj.destroy();
+        $("rng-wrap").hidden = totalPages <= 1;
+        ($("rng") as HTMLInputElement).value = totalPages > 10 ? "1-5" : "all";
+        $("fname").textContent = `${f.name} (${totalPages} page${totalPages > 1 ? "s" : ""})`;
+      } catch {
+        err("Could not read this PDF. If it is password-protected, unlock it first.");
+        $("tool").hidden = true; $("drop").hidden = false;
+      }
+    } else {
+      totalPages = 1;
+      $("rng-wrap").hidden = true;
+    }
+  }
+
+  async function run() {
+    if (!file) return;
+    err();
+    cancelled = false;
+    searchablePdf = null;
+    const lang = ($("lang") as HTMLSelectElement).value;
+    const scale = +($("dpi") as HTMLSelectElement).value || 1.8;
+    const bar = $("bar") as HTMLProgressElement, status = $("status");
+    const go = $("go") as HTMLButtonElement, cancelBtn = $("cancel") as HTMLButtonElement;
+    go.hidden = true; cancelBtn.hidden = false; bar.hidden = false; bar.value = 0;
+
+    let worker: any = null;
+    let pj: any = null;
+    try {
+      status.textContent = "Loading OCR engine...";
+      worker = await createWorker(lang, 1, {
+        workerPath: "/tesseract/worker.min.js",
+        corePath: "/tesseract",
+        langPath: "https://tessdata.projectnaptha.com/4.0.0",
+        workerBlobURL: false,
+        logger: (m: any) => {
+          if (m?.status === "recognizing text" && typeof m.progress === "number") {
+            status.textContent = `Recognizing text (${Math.round(m.progress * 100)}%)...`;
+          } else if (m?.status) {
+            status.textContent = m.status.charAt(0).toUpperCase() + m.status.slice(1) + "...";
+          }
+        },
+      });
+
+      const outDoc = await PDFDocument.create();
+      const font = await outDoc.embedFont(StandardFonts.Helvetica);
+      const chunks: string[] = [];
+
+      if (isPdf(file)) {
+        pj = await openPdf(await file.arrayBuffer());
+        const pages = parsePages(($("rng") as HTMLInputElement).value, pj.numPages);
+        if (!pages.length) throw new Error("bad-range");
+
+        for (let idx = 0; idx < pages.length; idx++) {
+          if (cancelled) throw new Error("cancelled");
+          const p = pages[idx];
+          status.textContent = `Scanning page ${p} (${idx + 1} of ${pages.length})...`;
+          bar.value = idx / pages.length;
+
+          const pg = await pj.getPage(p);
+          const v1 = pg.getViewport({ scale: 1 });
+          const vp = pg.getViewport({ scale });
+          const c = document.createElement("canvas");
+          c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          const ctx = c.getContext("2d")!;
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+          await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
+          pg.cleanup();
+
+          const { data } = await worker.recognize(c);
+          chunks.push(`--- Page ${p} ---\n${(data.text || "").trim()}`);
+
+          const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.88));
+          if (blob) {
+            const img = await outDoc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+            const outPg = outDoc.addPage([v1.width, v1.height]);
+            outPg.drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
+            const inv = 1 / scale;
+            for (const w of data.words || []) {
+              const txt = (w.text || "").trim();
+              if (!txt || !w.bbox) continue;
+              const h = Math.max(4, (w.bbox.y1 - w.bbox.y0) * inv * 0.85);
+              try {
+                outPg.drawText(txt, {
+                  x: w.bbox.x0 * inv,
+                  y: v1.height - w.bbox.y1 * inv,
+                  size: h,
+                  font,
+                  color: rgb(0, 0, 0),
+                  opacity: 0,
+                });
+              } catch {}
+            }
+          }
+          c.width = c.height = 0;
+          bar.value = (idx + 1) / pages.length;
+          await yieldUI();
+        }
+      } else {
+        const bmp = await createImageBitmap(file);
+        const c = document.createElement("canvas");
+        c.width = bmp.width; c.height = bmp.height;
+        c.getContext("2d")!.drawImage(bmp, 0, 0);
+        bmp.close();
+
+        const { data } = await worker.recognize(c);
+        chunks.push((data.text || "").trim());
+
+        const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.9));
+        if (blob) {
+          const img = await outDoc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+          const pw = c.width * 0.75, ph = c.height * 0.75;
+          const outPg = outDoc.addPage([pw, ph]);
+          outPg.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
+          for (const w of data.words || []) {
+            const txt = (w.text || "").trim();
+            if (!txt || !w.bbox) continue;
+            const h = Math.max(4, (w.bbox.y1 - w.bbox.y0) * 0.75 * 0.85);
+            try {
+              outPg.drawText(txt, {
+                x: w.bbox.x0 * 0.75,
+                y: ph - w.bbox.y1 * 0.75,
+                size: h,
+                font,
+                color: rgb(0, 0, 0),
+                opacity: 0,
+              });
+            } catch {}
+          }
+        }
+        c.width = c.height = 0;
+        bar.value = 1;
+      }
+
+      plainText = chunks.join("\n\n").trim();
+      ($("txt") as HTMLTextAreaElement).value = plainText || "(No text detected)";
+      searchablePdf = await outDoc.save();
+      $("out").hidden = false;
+      status.textContent = "OCR complete.";
+    } catch (e: any) {
+      status.textContent = "";
+      if (e?.message === "cancelled") err("Cancelled.");
+      else if (e?.message === "bad-range") err("Invalid page range. Try 'all' or '1-3'.");
+      else err("OCR failed. Make sure you are online the first time you use a new language model.");
+    } finally {
+      if (worker) await worker.terminate().catch(() => {});
+      pj?.destroy();
+      bar.hidden = true; cancelBtn.hidden = true; go.hidden = false;
+    }
+  }
+
+  wireDrop($("drop"), $("file") as HTMLInputElement, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { file = null; searchablePdf = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = run;
+  $("cancel").onclick = () => (cancelled = true);
+  $("copy").onclick = async () => {
+    if (!plainText) return;
+    await navigator.clipboard.writeText(plainText);
+    $("copy").textContent = "Copied!";
+    setTimeout(() => ($("copy").textContent = "Copy text"), 1500);
+  };
+  $("dl-txt").onclick = () => download(plainText, base + "_ocr.txt", "text/plain");
+  $("dl-pdf").onclick = () => searchablePdf && download(searchablePdf as BlobPart, base + "_searchable.pdf", "application/pdf");
+  document.querySelectorAll<HTMLButtonElement>("[data-dest]").forEach((b) => {
+    b.onclick = () => searchablePdf && handOff(searchablePdf as BlobPart, base + "_searchable.pdf", "application/pdf", b.dataset.dest!);
+  });
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

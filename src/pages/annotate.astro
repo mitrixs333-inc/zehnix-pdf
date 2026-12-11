@@ -1,0 +1,457 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="Annotate PDF & Fill Forms, free and private | Zehnix-PDF" description="Fill PDF forms, add text, highlights, freehand drawings, and boxes right in your browser. Nothing is uploaded." path="/annotate">
+<main class="tool" id="main">
+  <ToolHead title="Annotate & Fill" lede="Fill interactive PDF forms, add text notes, highlights, freehand ink, and shapes on any page." />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut" id="fsize"></span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <div class="ws">
+      <div class="ws-main">
+        <div class="studio-bar" role="toolbar" aria-label="Annotation tools">
+          <button class="btn sm" data-mode="text" aria-pressed="true" type="button">Text</button>
+          <button class="btn sm" data-mode="highlight" aria-pressed="false" type="button">Highlight</button>
+          <button class="btn sm" data-mode="pen" aria-pressed="false" type="button">Pen</button>
+          <button class="btn sm" data-mode="box" aria-pressed="false" type="button">Box</button>
+          <button id="undo" class="btn sm" type="button">Undo</button>
+          <button id="clr" class="btn sm" type="button">Clear page</button>
+          <button id="zoom" class="btn sm" type="button">2× Zoom</button>
+        </div>
+        <div class="selbar">
+          <span class="mut" id="hint-txt">Tap the page to place text, or drag existing notes.</span>
+          <span>
+            <button id="prev" class="btn sm" type="button">←</button>
+            <span id="pnum" class="mut" style="padding:0 .35rem;font-weight:600">1 / 1</span>
+            <button id="next" class="btn sm" type="button">→</button>
+          </span>
+        </div>
+        <div class="pv-wrap">
+          <div id="pv" class="pv">
+            <canvas id="cv"></canvas>
+            <svg id="svg" class="draw-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+            <div id="layer" style="position:absolute;inset:0;pointer-events:none"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ws-side">
+        <div class="card sub">
+          <strong style="font-size:.95rem">Tool Style</strong>
+          <div class="swatches" id="colors" role="group" aria-label="Color">
+            <button class="swatch" data-c="#dc2626" style="background:#dc2626" aria-pressed="true" type="button" aria-label="Red"></button>
+            <button class="swatch" data-c="#facc15" style="background:#facc15" aria-pressed="false" type="button" aria-label="Yellow"></button>
+            <button class="swatch" data-c="#2563eb" style="background:#2563eb" aria-pressed="false" type="button" aria-label="Blue"></button>
+            <button class="swatch" data-c="#16a34a" style="background:#16a34a" aria-pressed="false" type="button" aria-label="Green"></button>
+            <button class="swatch" data-c="#111827" style="background:#111827" aria-pressed="false" type="button" aria-label="Black"></button>
+          </div>
+          <label class="field">Text / Stroke size <input id="sz" type="range" min="10" max="36" value="16" /></label>
+          <label class="field" id="txt-edit-wrap">Selected / Next text <input id="txt-val" type="text" value="Approved" placeholder="Type text to place..." /></label>
+        </div>
+        <div class="card sub">
+          <strong style="font-size:.95rem">Form Fields (<span id="fcount">0</span>)</strong>
+          <div id="flist" class="form-list"></div>
+          <label class="check" id="flat-wrap" hidden><input id="flatten" type="checkbox" />Flatten form fields (lock edits)</label>
+        </div>
+        <div class="actions">
+          <progress id="bar" max="1" value="0" hidden></progress>
+          <p id="status" role="status" aria-live="polite"></p>
+          <button id="go" class="btn pri" type="button">Save PDF</button>
+        </div>
+        <div id="res" class="card" hidden>
+          <p id="stats"></p>
+          <div class="chain">
+            <span>Next:</span>
+            <button class="btn sm" data-dest="/protect" type="button">Protect PDF</button>
+            <button class="btn sm" data-dest="/compress" type="button">Compress</button>
+            <button class="btn sm" data-dest="/sign" type="button">Sign</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <Seo h="Fill PDF forms & annotate privately" p="Complete government or university PDF forms, highlight key lines, sketch notes, and save a clean PDF without uploading your document." steps={["Open your PDF.","Fill detected form fields in the sidebar, or pick Text, Highlight, Pen, or Box.","Tap Save PDF."]} faq={[["Does it work on non-fillable PDFs?","Yes. Use the Text tool to type onto any flat PDF form, and Highlight, Pen, or Box to mark up pages."],["Can I lock form fields after filling?","Yes. Check Flatten form fields before saving so filled values become permanent."]]} />
+</main>
+<script>
+  import { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, StandardFonts, rgb } from "pdf-lib";
+  import { openPdf } from "../scripts/pdfjs";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff } from "../scripts/util";
+
+  type Ann =
+    | { kind: "text"; x: number; y: number; text: string; color: string; size: number }
+    | { kind: "highlight" | "box"; x: number; y: number; w: number; h: number; color: string }
+    | { kind: "pen"; pts: [number, number][]; color: string; size: number };
+
+  const MAX = cap(100);
+  let bytes: ArrayBuffer | null = null, outBytes: Uint8Array | null = null, base = "document";
+  let pj: any = null, page = 1, numPages = 1;
+  let mode: "text" | "highlight" | "pen" | "box" = "text";
+  let color = "#dc2626";
+  const anns = new Map<number, Ann[]>();
+  const formValues = new Map<string, string | boolean>();
+  const err = (m = "") => ($("err").textContent = m);
+
+  const hexRgb = (h: string) => {
+    const n = parseInt(h.slice(1), 16);
+    return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  };
+
+  function getAnns(p: number): Ann[] {
+    if (!anns.has(p)) anns.set(p, []);
+    return anns.get(p)!;
+  }
+
+  async function load(f: File) {
+    err();
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller PDF.");
+    try {
+      bytes = await f.arrayBuffer();
+      base = baseName(f); outBytes = null; anns.clear(); formValues.clear();
+      pj?.destroy();
+      pj = await openPdf(bytes.slice(0));
+      numPages = pj.numPages; page = 1;
+      $("fname").textContent = `${f.name} (${numPages} page${numPages > 1 ? "s" : ""})`;
+      $("fsize").textContent = fmt(f.size);
+      $("drop").hidden = true; $("tool").hidden = false; $("res").hidden = true;
+      await inspectForm();
+      await renderPage();
+    } catch {
+      err("Could not open this PDF. If it is password-protected, unlock it first.");
+    }
+  }
+
+  async function inspectForm() {
+    if (!bytes) return;
+    const flist = $("flist");
+    flist.textContent = "";
+    try {
+      const doc = await PDFDocument.load(bytes.slice(0), { ignoreEncryption: true });
+      const fields = doc.getForm().getFields();
+      $("fcount").textContent = String(fields.length);
+      $("flat-wrap").hidden = fields.length === 0;
+      if (!fields.length) {
+        const p = document.createElement("p");
+        p.className = "note";
+        p.textContent = "No fillable form fields detected—use the Text tool to type anywhere on the page.";
+        flist.append(p);
+        return;
+      }
+      for (const field of fields) {
+        const name = field.getName();
+        const wrap = document.createElement("label");
+        wrap.className = "field";
+        wrap.style.fontSize = ".875rem";
+        if (field instanceof PDFCheckBox) {
+          wrap.className = "check";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = field.isChecked();
+          formValues.set(name, cb.checked);
+          cb.onchange = () => formValues.set(name, cb.checked);
+          wrap.append(cb, document.createTextNode(name));
+        } else if (field instanceof PDFDropdown || field instanceof PDFRadioGroup) {
+          wrap.textContent = name;
+          const sel = document.createElement("select");
+          const opts = field.getOptions();
+          const cur = field.getSelected();
+          const curStr = Array.isArray(cur) ? cur[0] || "" : cur || "";
+          for (const o of opts) {
+            const op = document.createElement("option");
+            op.value = o; op.textContent = o;
+            if (o === curStr) op.selected = true;
+            sel.append(op);
+          }
+          formValues.set(name, sel.value);
+          sel.onchange = () => formValues.set(name, sel.value);
+          wrap.append(sel);
+        } else if (field instanceof PDFTextField) {
+          wrap.textContent = name;
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.value = field.getText() || "";
+          formValues.set(name, inp.value);
+          inp.oninput = () => formValues.set(name, inp.value);
+          wrap.append(inp);
+        } else {
+          continue;
+        }
+        flist.append(wrap);
+      }
+    } catch {
+      $("fcount").textContent = "0";
+    }
+  }
+
+  async function renderPage() {
+    if (!pj) return;
+    $("pnum").textContent = `${page} / ${numPages}`;
+    $("prev").disabled = page <= 1;
+    $("next").disabled = page >= numPages;
+    const pg = await pj.getPage(page);
+    const vp = pg.getViewport({ scale: 1.5 });
+    const cv = $("cv") as HTMLCanvasElement;
+    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext("2d")!;
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+    await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
+    pg.cleanup();
+    drawOverlay();
+  }
+
+  function drawOverlay() {
+    const svg = $("svg");
+    const layer = $("layer");
+    svg.textContent = "";
+    layer.textContent = "";
+    const items = getAnns(page);
+    items.forEach((a, idx) => {
+      if (a.kind === "highlight" || a.kind === "box") {
+        const el = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        el.setAttribute("x", String(a.x * 1000));
+        el.setAttribute("y", String(a.y * 1000));
+        el.setAttribute("width", String(a.w * 1000));
+        el.setAttribute("height", String(a.h * 1000));
+        if (a.kind === "highlight") {
+          el.setAttribute("fill", a.color);
+          el.setAttribute("fill-opacity", "0.35");
+        } else {
+          el.setAttribute("fill", "none");
+          el.setAttribute("stroke", a.color);
+          el.setAttribute("stroke-width", "4");
+        }
+        svg.append(el);
+      } else if (a.kind === "pen" && a.pts.length > 1) {
+        const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        pl.setAttribute("fill", "none");
+        pl.setAttribute("stroke", a.color);
+        pl.setAttribute("stroke-width", String(Math.max(2, a.size * 0.25)));
+        pl.setAttribute("stroke-linecap", "round");
+        pl.setAttribute("stroke-linejoin", "round");
+        pl.setAttribute("points", a.pts.map(([x, y]) => `${x * 1000},${y * 1000}`).join(" "));
+        svg.append(pl);
+      } else if (a.kind === "text") {
+        const box = document.createElement("div");
+        box.className = "ann-item";
+        box.style.left = (a.x * 100) + "%";
+        box.style.top = (a.y * 100) + "%";
+        box.style.color = a.color;
+        box.style.font = `700 ${a.size}px/1.15 system-ui,sans-serif`;
+        box.style.pointerEvents = "auto";
+        box.style.padding = "2px 6px";
+        box.style.border = "1px dashed currentColor";
+        box.style.borderRadius = "4px";
+        box.textContent = a.text;
+
+        const del = document.createElement("button");
+        del.className = "ann-del"; del.type = "button"; del.textContent = "×";
+        del.onclick = (ev) => { ev.stopPropagation(); items.splice(idx, 1); drawOverlay(); };
+        box.append(del);
+
+        let sx = 0, sy = 0, ox = a.x, oy = a.y;
+        box.onpointerdown = (ev) => {
+          if (ev.target === del) return;
+          ev.stopPropagation();
+          box.setPointerCapture(ev.pointerId);
+          sx = ev.clientX; sy = ev.clientY; ox = a.x; oy = a.y;
+          box.onpointermove = (mv) => {
+            const r = $("pv").getBoundingClientRect();
+            a.x = Math.max(0, Math.min(0.95, ox + (mv.clientX - sx) / r.width));
+            a.y = Math.max(0, Math.min(0.95, oy + (mv.clientY - sy) / r.height));
+            box.style.left = (a.x * 100) + "%";
+            box.style.top = (a.y * 100) + "%";
+          };
+          box.onpointerup = () => { box.onpointermove = null; box.onpointerup = null; };
+        };
+        layer.append(box);
+      }
+    });
+  }
+
+  // Canvas pointer interactions
+  const pv = $("pv");
+  let activeDrag: any = null;
+  pv.addEventListener("pointerdown", (e) => {
+    if ((e.target as HTMLElement).closest(".ann-item")) return;
+    const r = pv.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    const sz = +($("sz") as HTMLInputElement).value || 16;
+
+    if (mode === "text") {
+      const txt = ($("txt-val") as HTMLInputElement).value.trim() || "Note";
+      getAnns(page).push({ kind: "text", x, y, text: txt, color, size: sz });
+      drawOverlay();
+      return;
+    }
+
+    pv.setPointerCapture(e.pointerId);
+    if (mode === "pen") {
+      const item: Ann = { kind: "pen", pts: [[x, y]], color, size: sz };
+      getAnns(page).push(item);
+      activeDrag = item;
+    } else {
+      const item: Ann = { kind: mode, x, y, w: 0.01, h: 0.01, color };
+      getAnns(page).push(item);
+      activeDrag = { item, sx: x, sy: y };
+    }
+    drawOverlay();
+  });
+
+  pv.addEventListener("pointermove", (e) => {
+    if (!activeDrag) return;
+    const r = pv.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    if (activeDrag.kind === "pen") {
+      activeDrag.pts.push([x, y]);
+    } else {
+      const { item, sx, sy } = activeDrag;
+      item.x = Math.min(sx, x); item.y = Math.min(sy, y);
+      item.w = Math.max(0.01, Math.abs(x - sx));
+      item.h = Math.max(0.01, Math.abs(y - sy));
+    }
+    drawOverlay();
+  });
+  pv.addEventListener("pointerup", () => { activeDrag = null; });
+  pv.addEventListener("pointercancel", () => { activeDrag = null; });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) => {
+    b.onclick = () => {
+      mode = b.dataset.mode as any;
+      document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      pv.classList.toggle("draw-active", mode !== "text");
+      const hints: Record<string, string> = {
+        text: "Tap the page to place text, or drag existing notes.",
+        highlight: "Drag across text to highlight.",
+        pen: "Draw freely with your finger or mouse.",
+        box: "Drag to draw a rectangle box.",
+      };
+      $("hint-txt").textContent = hints[mode];
+    };
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("#colors .swatch").forEach((s) => {
+    s.onclick = () => {
+      color = s.dataset.c!;
+      document.querySelectorAll<HTMLButtonElement>("#colors .swatch").forEach((x) => x.setAttribute("aria-pressed", String(x === s)));
+    };
+  });
+
+  $("undo").onclick = () => { getAnns(page).pop(); drawOverlay(); };
+  $("clr").onclick = () => { anns.set(page, []); drawOverlay(); };
+  $("zoom").onclick = () => {
+    const z = pv.classList.toggle("zoom");
+    $("zoom").textContent = z ? "1× Fit" : "2× Zoom";
+  };
+  $("prev").onclick = () => { if (page > 1) { page--; renderPage(); } };
+  $("next").onclick = () => { if (page < numPages) { page++; renderPage(); } };
+
+  async function save() {
+    if (!bytes) return;
+    err();
+    const go = $("go") as HTMLButtonElement, bar = $("bar") as HTMLProgressElement, status = $("status");
+    go.disabled = true; bar.hidden = false; bar.removeAttribute("value");
+    status.textContent = "Applying form fields and annotations...";
+    try {
+      const doc = await PDFDocument.load(bytes.slice(0));
+      const font = await doc.embedFont(StandardFonts.HelveticaBold);
+
+      // Apply form fields
+      try {
+        const form = doc.getForm();
+        for (const field of form.getFields()) {
+          const val = formValues.get(field.getName());
+          if (val === undefined) continue;
+          if (field instanceof PDFCheckBox) {
+            if (val) field.check(); else field.uncheck();
+          } else if (field instanceof PDFDropdown || field instanceof PDFRadioGroup) {
+            if (typeof val === "string" && val) field.select(val);
+          } else if (field instanceof PDFTextField && typeof val === "string") {
+            field.setText(val);
+          }
+        }
+        if (($("flatten") as HTMLInputElement).checked && form.getFields().length > 0) {
+          form.flatten();
+        }
+      } catch {}
+
+      // Apply annotations
+      const pdfPages = doc.getPages();
+      for (const [pNum, items] of anns.entries()) {
+        const pg = pdfPages[pNum - 1];
+        if (!pg || !items.length) continue;
+        const { width, height } = pg.getSize();
+        for (const a of items) {
+          const c = hexRgb(a.color);
+          if (a.kind === "highlight") {
+            pg.drawRectangle({
+              x: a.x * width,
+              y: height - (a.y + a.h) * height,
+              width: a.w * width,
+              height: a.h * height,
+              color: c,
+              opacity: 0.35,
+            });
+          } else if (a.kind === "box") {
+            pg.drawRectangle({
+              x: a.x * width,
+              y: height - (a.y + a.h) * height,
+              width: a.w * width,
+              height: a.h * height,
+              borderColor: c,
+              borderWidth: 2,
+            });
+          } else if (a.kind === "pen" && a.pts.length > 1) {
+            const th = Math.max(1.5, a.size * 0.16);
+            for (let i = 1; i < a.pts.length; i++) {
+              const [x1, y1] = a.pts[i - 1], [x2, y2] = a.pts[i];
+              pg.drawLine({
+                start: { x: x1 * width, y: (1 - y1) * height },
+                end: { x: x2 * width, y: (1 - y2) * height },
+                thickness: th,
+                color: c,
+              });
+            }
+          } else if (a.kind === "text") {
+            const fsz = Math.max(9, (a.size / 600) * width);
+            try {
+              pg.drawText(a.text, {
+                x: a.x * width,
+                y: height - a.y * height - fsz,
+                size: fsz,
+                font,
+                color: c,
+              });
+            } catch {}
+          }
+        }
+      }
+
+      outBytes = await doc.save();
+      const saved = await download(outBytes as BlobPart, base + "_annotated.pdf", "application/pdf");
+      status.textContent = "";
+      if (saved) {
+        $("stats").textContent = `Saved (${fmt(outBytes.length)}).`;
+        $("res").hidden = false;
+      }
+    } catch {
+      status.textContent = "";
+      err("Could not save annotations. The PDF may be corrupted.");
+    } finally {
+      bar.hidden = true; go.disabled = false;
+    }
+  }
+
+  wireDrop($("drop"), $("file") as HTMLInputElement, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { bytes = null; outBytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = save;
+  document.querySelectorAll<HTMLButtonElement>("[data-dest]").forEach((b) => {
+    b.onclick = () => outBytes && handOff(outBytes as BlobPart, base + "_annotated.pdf", "application/pdf", b.dataset.dest!);
+  });
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

@@ -9,8 +9,10 @@ import { more } from "../data/tools";
     <div class="stick wrap">
       <div class="copy">
         <h1>Your PDFs <mark>never leave</mark> your device.</h1>
-        <p class="sub">Split, merge, compress and sign PDFs right in your browser. No upload, no account, no watermark.</p>
-        <p class="ctas"><a class="btn pri lg" href="/split">Split a PDF</a><a class="btn lg" href="#tools">All tools</a></p>
+        <p class="sub">Edit, sign, OCR, compress and split PDFs right in your browser. No upload, no account, no watermark.</p>
+        <p class="ctas"><button id="hero-open" class="btn pri lg" type="button">Open PDF</button><a class="btn lg" href="#tools">All tools</a></p>
+        <p class="drop-hint">Or drop a PDF anywhere here to jump into any tool</p>
+        <input id="hero-file" type="file" accept="application/pdf,.pdf" hidden />
       </div>
       <div class="art">
         <svg viewBox="0 0 560 520" role="img" aria-label="A page being split into two halves">
@@ -60,9 +62,9 @@ import { more } from "../data/tools";
   <section id="tools" class="wrap tools" aria-labelledby="t-h">
     <div class="tools-top">
       <h2 id="t-h">Pick a tool</h2>
-      <div class="tsearch"><input id="t-q" type="search" placeholder="Find a tool (e.g. redact, crop, sign...)" aria-label="Search tools" autocomplete="off" /></div>
+      <div class="tsearch"><input id="t-q" type="search" placeholder="Find a tool (e.g. studio, ocr, annotate, protect...)" aria-label="Search tools" autocomplete="off" /></div>
     </div>
-    <p id="t-empty" class="mut" hidden>No matching tool. Try split, merge, compress, sign, redact, or crop.</p>
+    <p id="t-empty" class="mut" hidden>No matching tool. Try studio, ocr, annotate, protect, split, or sign.</p>
     <div class="bento-w"><div class="bento">
       <a class="card big" href="/split">
         <svg class="ic" aria-hidden="true"><use href="#i-split" /></svg>
@@ -87,7 +89,6 @@ import { more } from "../data/tools";
     </div></div>
     <h3 class="moreh">More tools</h3>
     <div class="more">{more.map(([href, label, icon, desc]) => <a class="card" href={href}><svg class="ic" aria-hidden="true"><use href={"#" + icon} /></svg><h3>{label}</h3><p>{desc}</p></a>)}</div>
-    <p class="soon">Coming soon: offline OCR for scanned PDFs.</p>
   </section>
 
   <section class="faq wrap" aria-labelledby="f-h">
@@ -97,6 +98,32 @@ import { more } from "../data/tools";
     <details><summary>How big a file can I use?</summary><p>On a computer: Split 150 MB, Merge 300 MB in total, Compress and the other tools 100 MB. Phones are limited to 60 MB so the browser does not run out of memory.</p></details>
     <details><summary>Will compression damage my text?</summary><p>Light and Smart keep text sharp and selectable. Aggressive turns pages into pictures, so text can no longer be selected.</p></details>
   </section>
+
+  <dialog id="qa-dlg" class="qa-dlg" aria-labelledby="qa-title">
+    <div class="qa-head">
+      <div>
+        <h2 id="qa-title">What do you want to do?</h2>
+        <p id="qa-meta" class="mut"></p>
+      </div>
+      <button id="qa-close" class="btn sm" type="button" aria-label="Close">✕</button>
+    </div>
+    <button class="qa-hero" data-dest="/studio" type="button">
+      <svg class="ic" aria-hidden="true"><use href="#i-studio" /></svg>
+      <span><strong>Open in PDF Studio</strong><small>Edit pages, sign, annotate, redact &amp; stamp in one workspace</small></span>
+    </button>
+    <div class="qa-grid">
+      <button class="qa-btn" data-dest="/annotate" type="button"><svg class="ic" aria-hidden="true"><use href="#i-annotate" /></svg>Annotate &amp; Fill</button>
+      <button class="qa-btn" data-dest="/compress" type="button"><svg class="ic" aria-hidden="true"><use href="#i-compress" /></svg>Compress</button>
+      <button class="qa-btn" data-dest="/split" type="button"><svg class="ic" aria-hidden="true"><use href="#i-split" /></svg>Split</button>
+      <button class="qa-btn" data-dest="/sign" type="button"><svg class="ic" aria-hidden="true"><use href="#i-sign" /></svg>Sign</button>
+      <button class="qa-btn" data-dest="/ocr" type="button"><svg class="ic" aria-hidden="true"><use href="#i-ocr" /></svg>Offline OCR</button>
+      <button class="qa-btn" data-dest="/redact" type="button"><svg class="ic" aria-hidden="true"><use href="#i-redact" /></svg>Redact</button>
+      <button class="qa-btn" data-dest="/crop" type="button"><svg class="ic" aria-hidden="true"><use href="#i-crop" /></svg>Crop</button>
+      <button class="qa-btn" data-dest="/organize" type="button"><svg class="ic" aria-hidden="true"><use href="#i-rotate" /></svg>Organize</button>
+      <button class="qa-btn" data-dest="/protect" type="button"><svg class="ic" aria-hidden="true"><use href="#i-protect" /></svg>Protect PDF</button>
+      <button class="qa-btn" data-dest="/stamp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-stamp" /></svg>Stamp</button>
+    </div>
+  </dialog>
   </main>
 
   <style>
@@ -166,6 +193,21 @@ import { more } from "../data/tools";
     summary{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:56px;cursor:pointer;font-weight:600;list-style:none}
     summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:1.5rem;color:var(--acc-ic);transition:transform 200ms var(--ease)}
     details[open] summary::after{transform:rotate(45deg)}details p{margin:0 0 1.25rem;color:var(--mut)}
+
+    .drop-hint{margin:.6rem 0 0;font-size:.875rem;color:var(--dim)}
+    .hero.over{outline:2px dashed var(--acc-ic);outline-offset:-8px;background:rgb(220 38 38/.04)}
+    .qa-dlg{border:1px solid var(--acc);border-radius:var(--r2);background:var(--ink2);color:var(--tx);padding:1.25rem;width:min(94vw,34rem);max-width:none;margin:auto}
+    .qa-dlg::backdrop{background:rgb(0 0 0/.72);backdrop-filter:blur(4px)}
+    .qa-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;margin-bottom:1rem}
+    .qa-head h2{font:600 1.35rem/1.15 var(--serif);margin:0}
+    .qa-head p{margin:.25rem 0 0;font-size:.875rem;word-break:break-all}
+    .qa-hero{width:100%;display:flex;align-items:center;gap:.85rem;text-align:left;padding:.9rem 1rem;border-radius:var(--r1);border:1px solid var(--acc);background:var(--acc);color:var(--acc-ink);cursor:pointer;margin-bottom:.75rem;font:inherit}
+    .qa-hero .ic{width:1.6rem;height:1.6rem;flex:none}
+    .qa-hero strong{display:block;font-size:1.05rem}.qa-hero small{display:block;opacity:.9;font-size:.85rem}
+    .qa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+    .qa-btn{display:flex;align-items:center;gap:.55rem;min-height:46px;padding:.5rem .75rem;border-radius:var(--r1);border:1px solid var(--line2);background:var(--ink3);color:var(--tx);font:600 .9rem var(--ui);cursor:pointer;text-align:left}
+    .qa-btn .ic{width:1.15rem;height:1.15rem;color:var(--acc-ic);flex:none}
+    @media (hover:hover) and (pointer:fine){.qa-btn:hover{border-color:var(--acc-ic)}}
   </style>
 
   <script>
@@ -192,5 +234,53 @@ import { more } from "../data/tools";
         empty.hidden = shown > 0;
       });
     }
+  </script>
+
+  <script>
+    import { fmt, handOff, isPdf } from "../scripts/util";
+    const hero = document.getElementById("hero");
+    const openBtn = document.getElementById("hero-open");
+    const fileIn = document.getElementById("hero-file") as HTMLInputElement | null;
+    const dlg = document.getElementById("qa-dlg") as HTMLDialogElement | null;
+    const meta = document.getElementById("qa-meta");
+    const closeBtn = document.getElementById("qa-close");
+    let picked: File | null = null;
+
+    function openSheet(f: File) {
+      if (!isPdf(f)) { alert("Please choose a PDF file."); return; }
+      picked = f;
+      if (meta) meta.textContent = `${f.name} (${fmt(f.size)})`;
+      if (dlg && typeof dlg.showModal === "function") dlg.showModal();
+      else f.arrayBuffer().then((b) => handOff(b, f.name, "application/pdf", "/studio"));
+    }
+
+    openBtn?.addEventListener("click", () => fileIn?.click());
+    fileIn?.addEventListener("change", () => {
+      const f = fileIn.files?.[0];
+      if (f) openSheet(f);
+      fileIn.value = "";
+    });
+    if (hero) {
+      hero.addEventListener("dragover", (e) => { e.preventDefault(); hero.classList.add("over"); });
+      hero.addEventListener("dragleave", () => hero.classList.remove("over"));
+      hero.addEventListener("drop", (e) => {
+        e.preventDefault();
+        hero.classList.remove("over");
+        const f = e.dataTransfer?.files?.[0];
+        if (f) openSheet(f);
+      });
+    }
+    closeBtn?.addEventListener("click", () => dlg?.close());
+    dlg?.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    dlg?.querySelectorAll<HTMLButtonElement>("[data-dest]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!picked) return;
+        const dest = btn.dataset.dest!;
+        const f = picked;
+        dlg.close();
+        const b = await f.arrayBuffer();
+        await handOff(b, f.name, "application/pdf", dest);
+      });
+    });
   </script>
 </Base>
