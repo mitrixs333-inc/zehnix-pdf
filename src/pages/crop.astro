@@ -5,9 +5,9 @@ import ToolHead from "../components/ToolHead.astro";
 import DropZone from "../components/DropZone.astro";
 import Seo from "../components/Seo.astro";
 ---
-<Base title="Crop PDF pages online, free and private | Zehnix-PDF" description="Trim margins or crop PDF pages visually in your browser. Lossless vector crop, nothing is uploaded." path="/crop" narrow>
+<Base title="Crop PDF pages online, free and private | Zehnix-PDF" description="Trim margins or crop PDF pages visually with drag handles in your browser. Lossless vector crop, nothing is uploaded." path="/crop" narrow>
 <main class="tool" id="main">
-  <ToolHead title="Crop PDF" lede="Trim white margins or focus on a specific area across one or all pages." />
+  <ToolHead title="Crop PDF" lede="Drag the red handles on the page or use presets to trim margins." />
   <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
@@ -20,30 +20,40 @@ import Seo from "../components/Seo.astro";
               <span id="pg"></span>
               <button id="next" class="btn sm" type="button">Next</button>
             </span>
+            <span class="row" style="margin:0">
+              <button class="btn sm pre" type="button" data-m="5">5%</button>
+              <button class="btn sm pre" type="button" data-m="10">10%</button>
+              <button class="btn sm pre" type="button" data-m="0">Reset</button>
+            </span>
           </div>
-          <div class="pv-wrap" style="overflow:hidden">
-            <div class="pv" style="overflow:hidden">
+          <div class="pv-wrap" style="overflow:hidden;padding:12px">
+            <div id="pv" class="pv" style="overflow:visible">
               <canvas id="view" aria-label="PDF crop preview"></canvas>
-              <div class="crop-mask">
-                <div id="crop-rect" class="crop-rect"></div>
+              <div class="crop-mask" style="overflow:hidden">
+                <div id="crop-rect" class="crop-rect">
+                  <div class="crop-h" data-d="nw" aria-label="Drag top-left corner"></div>
+                  <div class="crop-h" data-d="n" aria-label="Drag top edge"></div>
+                  <div class="crop-h" data-d="ne" aria-label="Drag top-right corner"></div>
+                  <div class="crop-h" data-d="e" aria-label="Drag right edge"></div>
+                  <div class="crop-h" data-d="se" aria-label="Drag bottom-right corner"></div>
+                  <div class="crop-h" data-d="s" aria-label="Drag bottom edge"></div>
+                  <div class="crop-h" data-d="sw" aria-label="Drag bottom-left corner"></div>
+                  <div class="crop-h" data-d="w" aria-label="Drag left edge"></div>
+                </div>
               </div>
             </div>
           </div>
+          <p class="note" style="margin:0">Drag any red corner or edge handle directly on the page to set your crop area.</p>
         </div>
       </div>
 
       <aside class="ws-side">
         <div class="card sub">
-          <b>Trim margins</b>
-          <div class="row" style="margin:0">
-            <button class="btn sm pre" type="button" data-m="5">5% trim</button>
-            <button class="btn sm pre" type="button" data-m="10">10% trim</button>
-            <button class="btn sm pre" type="button" data-m="0">Reset</button>
-          </div>
-          <label class="field">Top (<span id="vt">0</span>%)<input id="mt" type="range" min="0" max="45" value="0" /></label>
-          <label class="field">Bottom (<span id="vb">0</span>%)<input id="mb" type="range" min="0" max="45" value="0" /></label>
-          <label class="field">Left (<span id="vl">0</span>%)<input id="ml" type="range" min="0" max="45" value="0" /></label>
-          <label class="field">Right (<span id="vr">0</span>%)<input id="mr" type="range" min="0" max="45" value="0" /></label>
+          <b>Fine-tune margins</b>
+          <label class="field">Top (<span id="vt">0</span>%)<input id="mt" type="range" min="0" max="80" value="0" /></label>
+          <label class="field">Bottom (<span id="vb">0</span>%)<input id="mb" type="range" min="0" max="80" value="0" /></label>
+          <label class="field">Left (<span id="vl">0</span>%)<input id="ml" type="range" min="0" max="80" value="0" /></label>
+          <label class="field">Right (<span id="vr">0</span>%)<input id="mr" type="range" min="0" max="80" value="0" /></label>
           <label class="field">Apply to
             <select id="scope">
               <option value="all" selected>All pages</option>
@@ -64,7 +74,7 @@ import Seo from "../components/Seo.astro";
       </aside>
     </div>
   </section>
-  <Seo h="Crop PDF margins without losing quality" p="Adjust top, bottom, left and right trim margins while watching the live preview. Zehnix-PDF updates the PDF crop box directly so text stays 100% sharp and selectable." steps={["Choose your PDF.","Adjust margins or tap a quick trim preset.","Save your cropped PDF."]} faq={[["Does cropping reduce text quality?","No. It updates the page CropBox without re-encoding text or images."],["Can I crop just one page?","Yes. Switch Apply to from All pages to Current page only."]]} />
+  <Seo h="Crop PDF margins without losing quality" p="Drag the corner or edge handles directly on the page preview or use margin presets. Zehnix-PDF updates the PDF crop box directly so text stays 100% sharp and selectable." steps={["Choose your PDF.","Drag the red handles on the preview to frame what to keep.","Save your cropped PDF."]} faq={[["Does cropping reduce text quality?","No. It updates the page CropBox without re-encoding text or images."],["Can I crop just one page?","Yes. Switch Apply to from All pages to Current page only."]]} />
 </main>
 <script>
   import { PDFDocument } from "pdf-lib";
@@ -75,19 +85,56 @@ import Seo from "../components/Seo.astro";
   let bytes: ArrayBuffer | null = null, doc: any = null, base = "document", cur = 1, n = 1;
   const err = (m = "") => ($("err").textContent = m);
   const num = (id: string) => +($(id) as HTMLInputElement).value;
+  const setVal = (id: string, val: number) => (($(id) as HTMLInputElement).value = String(Math.round(val)));
 
   function drawCrop() {
     const t = num("mt"), b = num("mb"), l = num("ml"), r = num("mr");
     $("vt").textContent = String(t); $("vb").textContent = String(b);
     $("vl").textContent = String(l); $("vr").textContent = String(r);
     const rect = $("crop-rect");
-    const w = Math.max(5, 100 - l - r);
-    const h = Math.max(5, 100 - t - b);
+    const w = Math.max(8, 100 - l - r);
+    const h = Math.max(8, 100 - t - b);
     rect.style.left = l + "%";
     rect.style.top = t + "%";
     rect.style.width = w + "%";
     rect.style.height = h + "%";
   }
+
+  // Interactive drag handles + drag-to-move crop box
+  let dragDir: string | null = null, sx = 0, sy = 0, st = 0, sb = 0, sl = 0, sr = 0;
+  const cropRect = $("crop-rect");
+  cropRect.onpointerdown = (e) => {
+    const h = (e.target as HTMLElement).closest(".crop-h") as HTMLElement | null;
+    dragDir = h ? h.dataset.d! : "move";
+    e.preventDefault();
+    cropRect.setPointerCapture(e.pointerId);
+    sx = e.clientX; sy = e.clientY;
+    st = num("mt"); sb = num("mb"); sl = num("ml"); sr = num("mr");
+  };
+  cropRect.onpointermove = (e) => {
+    if (!dragDir) return;
+    const box = $("pv").getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const dx = ((e.clientX - sx) / box.width) * 100;
+    const dy = ((e.clientY - sy) / box.height) * 100;
+    const minKeep = 10;
+    let nt = st, nb = sb, nl = sl, nr = sr;
+    if (dragDir === "move") {
+      const w = 100 - sl - sr, h = 100 - st - sb;
+      nl = Math.max(0, Math.min(100 - w, sl + dx));
+      nr = 100 - w - nl;
+      nt = Math.max(0, Math.min(100 - h, st + dy));
+      nb = 100 - h - nt;
+    } else {
+      if (dragDir.includes("n")) nt = Math.max(0, Math.min(100 - nb - minKeep, st + dy));
+      if (dragDir.includes("s")) nb = Math.max(0, Math.min(100 - nt - minKeep, sb - dy));
+      if (dragDir.includes("w")) nl = Math.max(0, Math.min(100 - nr - minKeep, sl + dx));
+      if (dragDir.includes("e")) nr = Math.max(0, Math.min(100 - nl - minKeep, sr - dx));
+    }
+    setVal("mt", nt); setVal("mb", nb); setVal("ml", nl); setVal("mr", nr);
+    drawCrop();
+  };
+  cropRect.onpointerup = cropRect.onpointercancel = () => { dragDir = null; };
 
   async function showPage(p: number) {
     if (!doc) return;
@@ -104,7 +151,11 @@ import Seo from "../components/Seo.astro";
     drawCrop();
   }
 
-  ["mt", "mb", "ml", "mr"].forEach((id) => $(id).addEventListener("input", drawCrop));
+  ["mt", "mb", "ml", "mr"].forEach((id) => $(id).addEventListener("input", () => {
+    if (num("ml") + num("mr") > 90) setVal(id, 90 - num(id === "ml" ? "mr" : "ml"));
+    if (num("mt") + num("mb") > 90) setVal(id, 90 - num(id === "mt" ? "mb" : "mt"));
+    drawCrop();
+  }));
   document.querySelectorAll<HTMLButtonElement>(".pre").forEach((btn) => {
     btn.onclick = () => {
       const m = btn.dataset.m!;

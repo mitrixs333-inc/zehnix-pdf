@@ -101,27 +101,26 @@ import { more } from "../data/tools";
 
   <style>
     .prog{position:fixed;inset:0 0 auto 0;height:3px;background:var(--acc);transform:scaleX(0);transform-origin:left;z-index:100}
-    .hero{overflow-x:clip}.copy{min-width:0}
-    .stick{display:grid;gap:1.5rem;padding-block:1rem 2rem}
-    h1{font:600 clamp(2.4rem,9.5vw,5.8rem)/.98 var(--serif);letter-spacing:-.035em}
+    .hero{overflow-x:clip;height:145vh;height:145svh}.copy{min-width:0}
+    .stick{position:sticky;top:0;height:calc(100svh - 3.5rem);display:grid;grid-template-rows:auto minmax(0,1fr);align-content:center;gap:.85rem;padding-block:.5rem 1.75rem}
+    h1{font:600 clamp(2.1rem,8.5vw,5.8rem)/.98 var(--serif);letter-spacing:-.035em}
     mark{position:relative;isolation:isolate;background:none;color:var(--tx);padding:0 .08em;animation:inkin .3s .7s var(--ease) forwards}
     mark::before{content:"";position:absolute;inset:.06em -.04em .02em;background:var(--acc);border-radius:4px;transform:scaleX(0);transform-origin:left;z-index:-1;animation:swipe .7s .35s var(--ease) forwards}
     @keyframes swipe{to{transform:scaleX(1)}}@keyframes inkin{to{color:var(--acc-ink)}}
     @keyframes rise{from{opacity:0;transform:translateY(16px)}}
-    .sub{color:var(--mut);font-size:clamp(1.0625rem,2.6vw,1.25rem);max-width:30rem;margin:1rem 0 1.5rem;animation:rise .9s .15s var(--ease) both}
-    .ctas{display:flex;flex-wrap:wrap;gap:.75rem;margin:0;animation:rise .9s .3s var(--ease) both}
-    .btn.lg{min-height:52px;padding-inline:1.5rem}
-    .art{min-height:0;height:clamp(14rem,42svh,24rem);display:grid;place-items:center}.art svg{width:100%;height:100%;max-height:100%}
+    .sub{color:var(--mut);font-size:clamp(1rem,2.5vw,1.25rem);max-width:30rem;margin:.65rem 0 1rem;animation:rise .9s .15s var(--ease) both}
+    .ctas{display:flex;flex-wrap:wrap;gap:.65rem;margin:0;animation:rise .9s .3s var(--ease) both}
+    .btn.lg{min-height:46px;padding-inline:1.25rem}
+    .art{min-height:0;height:clamp(12.5rem,36svh,24rem);display:grid;place-items:center}.art svg{width:100%;height:100%;max-height:100%}
     .pg{fill:var(--paper)}.sh{fill:rgb(0 0 0/.45)}.ink{fill:var(--paper-ink)}.fig{fill:#f3dada}
     .ln{stroke:#d4bcbc;stroke-width:6;stroke-linecap:round;fill:none}.lx{stroke:#c7a5a5;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
     #seam{stroke:var(--acc-ic);stroke-width:3;transform-origin:280px 22px}#chip{opacity:0}
     #L,#R{transform:none}
-    .cue{display:none;position:absolute;left:50%;bottom:.25rem;translate:-50% 0;color:var(--dim);font-size:.8125rem}
+    .cue{display:block;position:absolute;left:50%;bottom:.35rem;translate:-50% 0;color:var(--dim);font-size:.8125rem}
     @media (min-width:56rem){
       .hero{height:150vh;height:150svh}
-      .stick{position:sticky;top:0;height:calc(100svh - 4.25rem);min-height:30rem;grid-template-rows:minmax(0,1fr);grid-template-columns:1.05fr .95fr;align-items:stretch;gap:2rem;padding-block:0 1rem}
-      .copy{align-self:center}.art{height:100%}
-      .cue{display:block}
+      .stick{height:calc(100svh - 4.25rem);min-height:30rem;grid-template-rows:minmax(0,1fr);grid-template-columns:1.05fr .95fr;align-items:stretch;align-content:stretch;gap:2rem;padding-block:0 1rem}
+      .copy{align-self:center}.sub{margin:1rem 0 1.5rem}.btn.lg{min-height:52px;padding-inline:1.5rem}.art{height:100%}
     }
     @media (max-height:44rem){.cue{display:none}}
     .motion-off .hero{height:auto}.motion-off .stick{position:static;height:auto;padding-block:1rem 2rem}
@@ -171,10 +170,7 @@ import { more } from "../data/tools";
   </style>
 
   <script>
-    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
-    const lite = !!nav.connection?.saveData || /2g/.test(nav.connection?.effectiveType ?? "") ||
-      (nav.hardwareConcurrency ?? 8) <= 2 || (nav.deviceMemory ?? 8) <= 1;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || (lite && !location.search.includes("motion=1"))) document.documentElement.classList.add("motion-off");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion-off");
     else import("../scripts/hero");
   </script>
   <script>

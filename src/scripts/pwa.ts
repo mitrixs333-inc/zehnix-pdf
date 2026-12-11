@@ -90,3 +90,7 @@ if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone) {
 if (btn) btn.onclick = install;
 yes.onclick = install;
 no.onclick = () => { if (bar) bar.hidden = true; try { localStorage.setItem(KEY, String(Date.now())); } catch {} };
+
+// Keep active tool chip visible in horizontal toolbar
+const activeChip = document.querySelector<HTMLElement>('.chips a[aria-current="page"]');
+if (activeChip) activeChip.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
