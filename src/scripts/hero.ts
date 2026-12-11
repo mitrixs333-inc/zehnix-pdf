@@ -30,8 +30,7 @@ mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, 
     .fromTo("#L", { x: 0, rotation: 0, svgOrigin: "100 490" }, { x: -64, rotation: -5, svgOrigin: "100 490", duration: 0.45 }, 0.3)
     .fromTo("#R", { x: 0, rotation: 0, svgOrigin: "460 490" }, { x: 64, rotation: 5, svgOrigin: "460 490", duration: 0.45 }, 0.3)
     .fromTo("#chip", { opacity: 0, scale: 0.7, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.2 }, 0.62)
-    .to(".cue", { opacity: 0, duration: 0.1 }, 0)
-    .to({}, { duration: 0.15 });
+    .to(".cue", { opacity: 0, duration: 0.1 }, 0);
 
   gsap.to(".prog", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } });
 
