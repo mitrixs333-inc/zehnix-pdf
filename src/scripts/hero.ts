@@ -52,13 +52,15 @@ mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, 
 
   // Ledger: each "never" gets struck through once.
   gsap.utils.toArray<HTMLElement>(".rows li").forEach((li) =>
-    gsap.fromTo(li.querySelector(".x"), { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power3.out", scrollTrigger: { trigger: li, start: "top 85%", once: true } }));
+    gsap.fromTo(li.querySelector(".x"), { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power3.out", scrollTrigger: { trigger: li, start: "top 85%", toggleActions: "play none none reverse" } }));
 
-  // Tool cards: calm staggered entrance, once.
+  // Tool cards: staggered entrance on scroll down, reverse smoothly when scrolling back up.
   gsap.set(".card", { opacity: 0, y: 40 });
   ScrollTrigger.batch(".card", {
-    start: "top 92%", once: true,
-    onEnter: (b) => gsap.to(b, { opacity: 1, y: 0, stagger: 0.12, duration: 1, ease: "power3.out", overwrite: true }),
+    start: "top 92%",
+    onEnter: (b) => gsap.to(b, { opacity: 1, y: 0, stagger: 0.12, duration: 0.85, ease: "power3.out", overwrite: true }),
+    onEnterBack: (b) => gsap.to(b, { opacity: 1, y: 0, stagger: 0.08, duration: 0.65, ease: "power3.out", overwrite: true }),
+    onLeaveBack: (b) => gsap.to(b, { opacity: 0, y: 40, stagger: 0.08, duration: 0.5, ease: "power2.in", overwrite: true }),
   });
 });
 
