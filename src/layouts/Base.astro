@@ -17,6 +17,17 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
   <meta name="robots" content={indexable ? "index,follow" : "noindex"} />
   {site && <link rel="canonical" href={site + path} />}
   <meta id="meta-tc" name="theme-color" content="#0D090F" />
+  <script is:inline>
+    try {
+      var t = localStorage.getItem("zehnix-pdf-theme");
+      if (t === "light" || t === "dark") {
+        document.documentElement.dataset.theme = t;
+        document.getElementById("meta-tc").content = t === "light" ? "#FFF5F5" : "#0D090F";
+      } else if (matchMedia("(prefers-color-scheme:light)").matches) {
+        document.getElementById("meta-tc").content = "#FFF5F5";
+      }
+    } catch (e) {}
+  </script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -59,7 +70,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     html[data-theme="dark"] .logo-dark{display:block}
 
     *{box-sizing:border-box}
-    html{-webkit-text-size-adjust:100%;scroll-padding-top:5rem;overflow-x:clip}
+    html{-webkit-text-size-adjust:100%;scroll-padding-top:5rem;overflow-x:clip;background:var(--ink);color:var(--tx)}
     body{margin:0;background:var(--ink);color:var(--tx);font:1rem/1.55 var(--ui);min-height:100dvh;-webkit-tap-highlight-color:transparent;overflow-x:clip}
     ::selection{background:var(--acc);color:var(--acc-ink)}
     a{color:inherit}h1,h2,h3{text-wrap:balance;margin:0}p{text-wrap:pretty}
@@ -81,7 +92,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .ic{width:1.25rem;height:1.25rem;flex:none}
     .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;min-height:3.5rem;gap:.35rem;padding-top:max(.25rem,env(safe-area-inset-top));padding-bottom:.25rem}
     .logo{display:inline-flex;align-items:center;text-decoration:none;min-height:40px;min-width:0;flex:0 1 auto}
-    .logo img{height:26px;width:auto;max-width:36vw;object-fit:contain}
+    .logo img{height:32px;width:auto;max-width:45vw;object-fit:contain}
     @media (min-width:38rem){.top{min-height:4.25rem;gap:.75rem}.logo img{height:40px;max-width:none}}
     .top-r{display:flex;gap:.25rem;align-items:center;flex-wrap:nowrap;justify-content:flex-end;min-width:0;flex:0 0 auto}
     .hlink{text-decoration:none;font-weight:600;min-height:38px;display:inline-flex;align-items:center;gap:.25rem;padding-inline:.3rem;font-size:.8125rem;color:var(--mut);white-space:nowrap}

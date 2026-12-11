@@ -94,3 +94,6 @@ no.onclick = () => { if (bar) bar.hidden = true; try { localStorage.setItem(KEY,
 // Keep active tool chip visible in horizontal toolbar
 const activeChip = document.querySelector<HTMLElement>('.chips a[aria-current="page"]');
 if (activeChip) activeChip.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
+
+// Re-sync theme when restored from browser back/forward cache
+addEventListener("pageshow", () => { try { applyTheme(localStorage.getItem(THEME_KEY)); } catch {} });

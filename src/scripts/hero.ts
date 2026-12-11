@@ -2,6 +2,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
   a.addEventListener("click", (e) => {
@@ -23,7 +24,7 @@ mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, 
   // Same scrubbed narrative on ALL devices (mobile & desktop): cut line draws, page splits, chip appears.
   gsap.timeline({
     defaults: { ease: "none" },
-    scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom bottom", scrub: true, invalidateOnRefresh: true },
+    scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom bottom", scrub: 0.6, invalidateOnRefresh: true },
   })
     .fromTo("#seam", { scaleY: 0, svgOrigin: "280 22" }, { scaleY: 1, svgOrigin: "280 22", duration: 0.3 }, 0)
     .fromTo("#L", { x: 0, rotation: 0, svgOrigin: "100 490" }, { x: -64, rotation: -5, svgOrigin: "100 490", duration: 0.45 }, 0.3)

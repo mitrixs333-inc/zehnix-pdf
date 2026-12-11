@@ -104,9 +104,8 @@ import { more } from "../data/tools";
     .hero{overflow-x:clip;height:145vh;height:145svh}.copy{min-width:0}
     .stick{position:sticky;top:0;height:calc(100svh - 3.5rem);display:grid;grid-template-rows:auto minmax(0,1fr);align-content:center;gap:.85rem;padding-block:.5rem 1.75rem}
     h1{font:600 clamp(2.1rem,8.5vw,5.8rem)/.98 var(--serif);letter-spacing:-.035em}
-    mark{position:relative;isolation:isolate;background:none;color:var(--tx);padding:0 .08em;animation:inkin .3s .7s var(--ease) forwards}
-    mark::before{content:"";position:absolute;inset:.06em -.04em .02em;background:var(--acc);border-radius:4px;transform:scaleX(0);transform-origin:left;z-index:-1;animation:swipe .7s .35s var(--ease) forwards}
-    @keyframes swipe{to{transform:scaleX(1)}}@keyframes inkin{to{color:var(--acc-ink)}}
+    mark{display:inline;background-color:transparent;background-image:linear-gradient(var(--acc),var(--acc));background-repeat:no-repeat;background-position:left center;background-size:0% 100%;box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:5px;padding:.02em .14em;color:var(--tx);animation:swipe .7s .3s var(--ease) forwards}
+    @keyframes swipe{0%{background-size:0% 100%;color:var(--tx)}45%{color:var(--tx)}100%{background-size:100% 100%;color:var(--acc-ink)}}
     @keyframes rise{from{opacity:0;transform:translateY(16px)}}
     .sub{color:var(--mut);font-size:clamp(1rem,2.5vw,1.25rem);max-width:30rem;margin:.65rem 0 1rem;animation:rise .9s .15s var(--ease) both}
     .ctas{display:flex;flex-wrap:wrap;gap:.65rem;margin:0;animation:rise .9s .3s var(--ease) both}
@@ -114,7 +113,7 @@ import { more } from "../data/tools";
     .art{min-height:0;height:clamp(12.5rem,36svh,24rem);display:grid;place-items:center}.art svg{width:100%;height:100%;max-height:100%}
     .pg{fill:var(--paper)}.sh{fill:rgb(0 0 0/.45)}.ink{fill:var(--paper-ink)}.fig{fill:#f3dada}
     .ln{stroke:#d4bcbc;stroke-width:6;stroke-linecap:round;fill:none}.lx{stroke:#c7a5a5;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
-    #seam{stroke:var(--acc-ic);stroke-width:3;transform-origin:280px 22px}#chip{opacity:0}
+    #seam{stroke:var(--acc-ic);stroke-width:3;transform:scaleY(0);transform-origin:280px 22px}#chip{opacity:0}
     #L,#R{transform:none}
     .cue{display:block;position:absolute;left:50%;bottom:.35rem;translate:-50% 0;color:var(--dim);font-size:.8125rem}
     @media (min-width:56rem){
@@ -125,8 +124,8 @@ import { more } from "../data/tools";
     @media (max-height:44rem){.cue{display:none}}
     .motion-off .hero{height:auto}.motion-off .stick{position:static;height:auto;padding-block:1rem 2rem}
     .motion-off .art{height:clamp(15rem,50svh,28rem)}.motion-off .cue,.motion-off .prog{display:none}
-    .motion-off #L{transform:translateX(-44px)}.motion-off #R{transform:translateX(44px)}.motion-off #chip{opacity:1}
-    @media (prefers-reduced-motion:reduce){mark,mark::before,.sub,.ctas{animation:none}mark{color:var(--acc-ink)}mark::before{transform:none}#L{transform:translateX(-36px)}#R{transform:translateX(36px)}#chip{opacity:1}}
+    .motion-off #seam{transform:none}.motion-off #L{transform:translateX(-44px)}.motion-off #R{transform:translateX(44px)}.motion-off #chip{opacity:1}
+    @media (prefers-reduced-motion:reduce){mark,.sub,.ctas{animation:none}mark{background-size:100% 100%;color:var(--acc-ink)}#seam{transform:none}#L{transform:translateX(-36px)}#R{transform:translateX(36px)}#chip{opacity:1}}
     .promise{padding-block:clamp(4rem,12vw,9rem)}
     #promise{font:500 clamp(1.6rem,5.2vw,3.25rem)/1.2 var(--serif);letter-spacing:-.02em;max-width:52rem;margin:0}
     h2{font:600 clamp(1.75rem,5vw,3rem)/1.05 var(--serif);letter-spacing:-.03em}
