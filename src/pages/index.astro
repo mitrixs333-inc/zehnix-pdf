@@ -58,7 +58,11 @@ import { more } from "../data/tools";
   </section>
 
   <section id="tools" class="wrap tools" aria-labelledby="t-h">
-    <h2 id="t-h">Pick a tool</h2>
+    <div class="tools-top">
+      <h2 id="t-h">Pick a tool</h2>
+      <div class="tsearch"><input id="t-q" type="search" placeholder="Find a tool (e.g. redact, crop, sign...)" aria-label="Search tools" autocomplete="off" /></div>
+    </div>
+    <p id="t-empty" class="mut" hidden>No matching tool. Try split, merge, compress, sign, redact, or crop.</p>
     <div class="bento-w"><div class="bento">
       <a class="card big" href="/split">
         <svg class="ic" aria-hidden="true"><use href="#i-split" /></svg>
@@ -83,7 +87,7 @@ import { more } from "../data/tools";
     </div></div>
     <h3 class="moreh">More tools</h3>
     <div class="more">{more.map(([href, label, icon, desc]) => <a class="card" href={href}><svg class="ic" aria-hidden="true"><use href={"#" + icon} /></svg><h3>{label}</h3><p>{desc}</p></a>)}</div>
-    <p class="soon">Coming soon: OCR for scanned PDFs, extract images.</p>
+    <p class="soon">Coming soon: offline OCR for scanned PDFs.</p>
   </section>
 
   <section class="faq wrap" aria-labelledby="f-h">
@@ -110,20 +114,20 @@ import { more } from "../data/tools";
     .art{min-height:0;height:clamp(14rem,42svh,24rem);display:grid;place-items:center}.art svg{width:100%;height:100%;max-height:100%}
     .pg{fill:var(--paper)}.sh{fill:rgb(0 0 0/.45)}.ink{fill:var(--paper-ink)}.fig{fill:#f3dada}
     .ln{stroke:#d4bcbc;stroke-width:6;stroke-linecap:round;fill:none}.lx{stroke:#c7a5a5;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
-    #seam{stroke:var(--acc-ic);stroke-width:3}#chip{opacity:1}
-    #L{transform:translateX(-28px)}#R{transform:translateX(28px)}
+    #seam{stroke:var(--acc-ic);stroke-width:3;transform-origin:280px 22px}#chip{opacity:0}
+    #L,#R{transform:none}
     .cue{display:none;position:absolute;left:50%;bottom:.25rem;translate:-50% 0;color:var(--dim);font-size:.8125rem}
     @media (min-width:56rem){
       .hero{height:150vh;height:150svh}
       .stick{position:sticky;top:0;height:calc(100svh - 4.25rem);min-height:30rem;grid-template-rows:minmax(0,1fr);grid-template-columns:1.05fr .95fr;align-items:stretch;gap:2rem;padding-block:0 1rem}
       .copy{align-self:center}.art{height:100%}
-      #L,#R{transform:none}#chip{opacity:0}.cue{display:block}
+      .cue{display:block}
     }
     @media (max-height:44rem){.cue{display:none}}
     .motion-off .hero{height:auto}.motion-off .stick{position:static;height:auto;padding-block:1rem 2rem}
     .motion-off .art{height:clamp(15rem,50svh,28rem)}.motion-off .cue,.motion-off .prog{display:none}
     .motion-off #L{transform:translateX(-44px)}.motion-off #R{transform:translateX(44px)}.motion-off #chip{opacity:1}
-    @media (prefers-reduced-motion:reduce){mark,mark::before,.sub,.ctas{animation:none}mark{color:var(--acc-ink)}mark::before{transform:none}}
+    @media (prefers-reduced-motion:reduce){mark,mark::before,.sub,.ctas{animation:none}mark{color:var(--acc-ink)}mark::before{transform:none}#L{transform:translateX(-36px)}#R{transform:translateX(36px)}#chip{opacity:1}}
     .promise{padding-block:clamp(4rem,12vw,9rem)}
     #promise{font:500 clamp(1.6rem,5.2vw,3.25rem)/1.2 var(--serif);letter-spacing:-.02em;max-width:52rem;margin:0}
     h2{font:600 clamp(1.75rem,5vw,3rem)/1.05 var(--serif);letter-spacing:-.03em}
@@ -135,8 +139,7 @@ import { more } from "../data/tools";
     .x{position:absolute;left:-.1em;right:-.1em;top:55%;height:3px;background:var(--acc-ic);transform-origin:left center}
     .yes{font-size:1.125rem}
     .test{margin:1.5rem 0 0;color:var(--mut);max-width:34rem}
-    .tools h2{margin-bottom:1.5rem}
-    .bento-w{container-type:inline-size}.bento{display:grid;gap:1rem}
+        .bento-w{container-type:inline-size}.bento{display:grid;gap:1rem}
     .card{display:flex;flex-direction:column;gap:.5rem;min-height:9rem;padding:1.25rem;border:1px solid var(--line);border-radius:var(--r2);background:var(--ink2);text-decoration:none;transition:transform 150ms var(--ease),border-color 150ms}
     .card .ic{width:1.75rem;height:1.75rem;color:var(--acc-ic)}
     .card h3{font:600 1.5rem var(--serif);letter-spacing:-.02em}.card p{margin:0;color:var(--mut)}
@@ -154,6 +157,11 @@ import { more } from "../data/tools";
       .card:nth-child(2){grid-column:5/7}.card:nth-child(3){grid-column:5/7}.wide{grid-column:1/7;min-height:7rem}
     }
     .moreh{font:600 1.25rem var(--serif);margin:2rem 0 0}.more{display:grid;gap:.75rem;margin-top:1rem}@media (min-width:36rem){.more{grid-template-columns:repeat(2,1fr)}}@media (min-width:56rem){.more{grid-template-columns:repeat(3,1fr)}}.more .card{min-height:7rem}
+    .tools-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.5rem}
+    .tools-top h2{margin:0}
+    .tsearch{flex:1 1 16rem;max-width:22rem}
+    .tsearch input{width:100%;min-height:46px;padding:0 1rem;border-radius:999px;border:1px solid var(--line2);background:var(--ink2);color:var(--tx);font:400 .9375rem var(--ui)}
+    .tsearch input:focus{border-color:var(--acc-ic)}
     .soon{color:var(--dim);margin:1.25rem 0 0}
     .faq{padding-top:clamp(4rem,10vw,7rem)}.faq>*{max-width:48rem}.faq h2{margin-bottom:1rem}
     details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
@@ -165,8 +173,29 @@ import { more } from "../data/tools";
   <script>
     const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean; effectiveType?: string } };
     const lite = !!nav.connection?.saveData || /2g/.test(nav.connection?.effectiveType ?? "") ||
-      (nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 2;
+      (nav.hardwareConcurrency ?? 8) <= 2 || (nav.deviceMemory ?? 8) <= 1;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches || (lite && !location.search.includes("motion=1"))) document.documentElement.classList.add("motion-off");
     else import("../scripts/hero");
+  </script>
+  <script>
+    const tq = document.getElementById("t-q") as HTMLInputElement | null;
+    if (tq) {
+      const cards = [...document.querySelectorAll<HTMLAnchorElement>("#tools .card")];
+      const bentoW = document.querySelector<HTMLElement>(".bento-w");
+      const moreH = document.querySelector<HTMLElement>(".moreh");
+      const empty = document.getElementById("t-empty")!;
+      tq.addEventListener("input", () => {
+        const q = tq.value.trim().toLowerCase();
+        let shown = 0;
+        cards.forEach((c) => {
+          const hit = !q || (c.textContent || "").toLowerCase().includes(q) || (c.getAttribute("href") || "").toLowerCase().includes(q);
+          c.hidden = !hit;
+          if (hit) shown++;
+        });
+        if (bentoW) bentoW.hidden = ![...bentoW.querySelectorAll<HTMLElement>(".card")].some((c) => !c.hidden);
+        if (moreH) moreH.hidden = !document.querySelector<HTMLElement>(".more .card:not([hidden])");
+        empty.hidden = shown > 0;
+      });
+    }
   </script>
 </Base>

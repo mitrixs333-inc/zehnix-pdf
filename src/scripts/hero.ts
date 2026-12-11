@@ -32,6 +32,13 @@ mm.add({ desktop: "(min-width: 56rem)", reduce: "(prefers-reduced-motion: reduce
       .fromTo("#chip", { opacity: 0, scale: 0.7, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.2 }, 0.62)
       .to(".cue", { opacity: 0, duration: 0.1 }, 0)
       .to({}, { duration: 0.15 });
+  } else {
+    // Mobile entrance: cut line draws, page splits, and "On your device" chip pops in.
+    gsap.timeline({ delay: 0.25 })
+      .fromTo("#seam", { scaleY: 0, svgOrigin: "280 22" }, { scaleY: 1, svgOrigin: "280 22", duration: 0.35, ease: "power2.out" }, 0)
+      .fromTo("#L", { x: 0, rotation: 0, svgOrigin: "100 490" }, { x: -38, rotation: -4, svgOrigin: "100 490", duration: 0.55, ease: "power3.out" }, 0.2)
+      .fromTo("#R", { x: 0, rotation: 0, svgOrigin: "460 490" }, { x: 38, rotation: 4, svgOrigin: "460 490", duration: 0.55, ease: "power3.out" }, 0.2)
+      .fromTo("#chip", { opacity: 0, scale: 0.72, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.4, ease: "back.out(1.6)" }, 0.55);
   }
 
   gsap.to(".prog", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } });

@@ -2,14 +2,12 @@
   <title>Zehnix PDF - Folded Page Icon</title>
   <defs><linearGradient id="acc" gradientUnits="objectBoundingBox" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DC2626"/><stop offset="1" stop-color="#F87171"/></linearGradient></defs>
   <rect width="512" height="512" rx="108" fill="#0D090F"/>
-  <!-- Document Silhouette -->
   <path d="M116 68 H324 L396 140 V444 H116 Z" fill="#181022" stroke="url(#acc)" stroke-width="14" stroke-linejoin="round"/>
-  <!-- Folded Corner -->
   <path d="M324 68 V140 H396 Z" fill="url(#acc)"/>
-  <!-- Zehnix Z Mark Centered Inside Document -->
   <g transform="translate(256 286) scale(0.255) translate(-500 -500)">
-    <path fill="#F8F5FA" fill-rule="evenodd" d="M135.00 215.00 L875.00 215.00 L760.00 325.00 L605.00 445.00 L435.00 565.00 L275.00 675.00 L125.00 785.00 L240.00 620.00 L685.00 290.00 L135.00 290.00 Z"/>
+    <path fill="#F8F5FA" fill-rule="evenodd" d="M135.00 215.00 L875.00 215.00 L760.00 325.00 L605.00 445.00 L435.00 565.00 L275.00 675.00 L125.00 785.00 L240.00 620.00 L685.00 290.00 L135.00 290.00 Z M198.00 268.00 L332.00 268.00 L355.00 238.00 L175.00 238.00 Z"/>
     <path fill="#F8F5FA" d="M502.00 685.00 L775.00 685.00 L867.00 615.00 L594.00 615.00 Z"/>
     <path fill="url(#acc)" d="M735.00 482.00 L355.00 685.00 L468.00 685.00 Z"/>
+    <path fill="url(#acc)" d="M288.00 240.00 L314.00 240.00 L284.00 266.00 L258.00 266.00 Z"/>
   </g>
 </svg>
