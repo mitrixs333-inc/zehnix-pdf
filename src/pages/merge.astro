@@ -5,81 +5,161 @@ import ToolHead from "../components/ToolHead.astro";
 import DropZone from "../components/DropZone.astro";
 import Seo from "../components/Seo.astro";
 ---
-<Base title="Merge PDF files online, free and private | Zehnix-PDF" description="Combine several PDFs into one in your browser. Files never leave your device." path="/merge" narrow>
+<Base title="Merge PDF files online, free and private | Zehnix-PDF" description="Combine several PDFs into one in your browser, with optional per-file page ranges. Files never leave your device." path="/merge" narrow>
 <main class="tool" id="main">
-  <ToolHead title="Merge PDF" lede="Combine several PDFs into one, in the order you choose." />
+  <ToolHead title="Merge PDF" lede="Combine several PDFs into one, in your order — even picking specific page ranges per file." />
   <DropZone title="Choose PDFs" hint="or drop them here. Up to 300 MB in total (60 MB on phones)." accept="application/pdf,.pdf" multiple />
   <section id="tool" hidden>
-    <ul id="list" class="list"></ul>
-    <button id="add" class="btn" type="button">Add more PDFs</button>
-    <div class="actions">
-      <p id="sum" aria-live="polite"></p>
-      <progress id="bar" max="1" value="0" hidden></progress>
-      <p id="status" role="status" aria-live="polite"></p>
-      <div class="row" style="margin:0">
-        <button id="go" class="btn pri" type="button">Merge and download</button>
-        <button id="to-stamp" class="btn sm" type="button">Merge &amp; add page numbers</button>
-        <button id="cancel" class="btn" type="button" hidden>Cancel</button>
+    <div class="ws">
+      <div class="ws-main">
+        <div class="row" style="justify-content:space-between;margin:0">
+          <button id="add" class="btn sm" type="button">+ Add more PDFs</button>
+          <button id="rev" class="btn sm" type="button">Reverse order</button>
+        </div>
+        <ul id="list" class="list"></ul>
       </div>
+
+      <aside class="ws-side">
+        <div class="card sub">
+          <b>Merge tips</b>
+          <p class="note" style="margin:0">Leave the page range box empty to include all pages, or type e.g. 1-3, 5 to merge only those pages from a file.</p>
+        </div>
+        <div class="actions">
+          <p id="sum" aria-live="polite"></p>
+          <progress id="bar" max="1" value="0" hidden></progress>
+          <p id="status" role="status" aria-live="polite"></p>
+          <button id="go" class="btn pri" type="button">Merge and download</button>
+          <button id="cancel" class="btn" type="button" hidden>Cancel</button>
+          <div class="chain">
+            <span>Next:</span>
+            <button id="to-comp" class="btn sm" type="button">Merge &amp; compress</button>
+            <button id="to-stamp" class="btn sm" type="button">Merge &amp; number</button>
+          </div>
+        </div>
+      </aside>
     </div>
   </section>
-  <Seo h="Merge PDFs without uploading" p="Add your PDFs, order them with the arrows and download one file. The merge runs in your browser." steps={["Choose two or more PDFs.","Order them with the arrows.","Tap Merge and download."]} faq={[["Is there a file limit?","Up to 300 MB in total on a computer and 60 MB on phones, to keep the browser stable."],["Are my files uploaded?","No. Merging happens on your device."]]} />
+  <Seo h="Merge PDFs without uploading" p="Add your PDFs, optionally pick page ranges per file, order them with the arrows and download one file. Everything runs in your browser." steps={["Choose two or more PDFs.","Order them or enter optional page ranges (e.g. 1-3).","Tap Merge and download."]} faq={[["Can I merge only specific pages from a PDF?","Yes. Enter a page range like 1-3, 5 in that file's range box, or leave it blank for all pages."],["Is there a file limit?","Up to 300 MB in total on a computer and 60 MB on phones."]]} />
 </main>
 <script>
   import { PDFDocument } from "pdf-lib";
-  import { cap, mbText, baseName, download, handOff, fmt, renderList, takeShared, wireDrop } from "../scripts/util";
-  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  import { $, cap, mbText, baseName, download, handOff, fmt, takeShared, wireDrop } from "../scripts/util";
   const MAX = cap(300);
-  const files: File[] = [];
+  type Item = { file: File; pages: number | null; range: string; doc?: PDFDocument };
+  const items: Item[] = [];
   let cancelled = false;
   const err = (m = "") => ($("err").textContent = m);
-  const total = () => files.reduce((s, f) => s + f.size, 0);
+  const total = () => items.reduce((s, it) => s + it.file.size, 0);
+
+  function parseRange(s: string, max: number): number[] | string {
+    if (!s.trim()) return Array.from({ length: max }, (_, i) => i);
+    const out: number[] = [];
+    for (const part of s.split(",").map((x) => x.trim())) {
+      const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part);
+      if (!m) return `Invalid range "${part}".`;
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      if (a < 1 || b > max || a > b) return `Range "${part}" is outside 1–${max}.`;
+      for (let i = a; i <= b; i++) out.push(i - 1);
+    }
+    return out;
+  }
 
   function show() {
-    $("tool").hidden = !files.length; $("drop").hidden = !!files.length;
-    renderList($("list"), files, show);
-    $("sum").textContent = files.length < 2 ? "Add at least 2 PDFs." : `${files.length} files, ${fmt(total())}`;
-    ($("go") as HTMLButtonElement).disabled = files.length < 2;
-    ($("to-stamp") as HTMLButtonElement).disabled = files.length < 2;
+    $("tool").hidden = !items.length; $("drop").hidden = !!items.length;
+    const ul = $("list"); ul.textContent = "";
+    items.forEach((it, i) => {
+      const li = document.createElement("li");
+      const meta = document.createElement("div"); meta.className = "meta";
+      const nm = Object.assign(document.createElement("span"), { className: "nm", textContent: `${i + 1}. ${it.file.name}` });
+      const sz = Object.assign(document.createElement("span"), { className: "sz", textContent: `${it.pages ?? "..."} pages · ${fmt(it.file.size)}` });
+      meta.append(nm, sz);
+      const rng = Object.assign(document.createElement("input"), {
+        type: "text", className: "rng-in", placeholder: "All pages", value: it.range,
+        title: "Optional page range, e.g. 1-3, 5",
+      });
+      rng.setAttribute("aria-label", `Page range for ${it.file.name}`);
+      rng.oninput = () => (it.range = rng.value);
+      const mk = (t: string, label: string, fn: () => void, dis = false) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = t; b.disabled = dis;
+        b.setAttribute("aria-label", `${label}: ${it.file.name}`);
+        b.onclick = () => { fn(); show(); };
+        return b;
+      };
+      li.append(meta, rng,
+        mk("↑", "Move up", () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; }, i === 0),
+        mk("↓", "Move down", () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; }, i === items.length - 1),
+        mk("✕", "Remove", () => { items.splice(i, 1); }));
+      ul.append(li);
+    });
+    const ready = items.length >= 2 || (items.length === 1 && items[0].range.trim().length > 0);
+    $("sum").textContent = items.length < 2 ? "Add at least 2 PDFs (or enter a range)." : `${items.length} files, ${fmt(total())}`;
+    ($("go") as HTMLButtonElement).disabled = !ready;
+    ($("to-comp") as HTMLButtonElement).disabled = !ready;
+    ($("to-stamp") as HTMLButtonElement).disabled = !ready;
   }
-  function add(fs: File[]) {
+
+  async function add(fs: File[]) {
     err();
     const ok = fs.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
     if (ok.length < fs.length) err("Some files were skipped. Only PDFs are accepted.");
-    const before = files.length;
-    files.push(...ok);
-    if (total() > MAX) { files.length = before; err(`Total size is over ${mbText(MAX)}.`); }
+    const before = items.length;
+    for (const file of ok) items.push({ file, pages: null, range: "" });
+    if (total() > MAX) { items.length = before; err(`Total size is over ${mbText(MAX)}.`); }
     show();
+    for (const it of items) {
+      if (it.pages !== null) continue;
+      try {
+        it.doc = await PDFDocument.load(await it.file.arrayBuffer());
+        it.pages = it.doc.getPageCount();
+      } catch {
+        it.pages = 0;
+      }
+      show();
+    }
   }
+
   async function run(next?: string) {
     cancelled = false;
     const bar = $("bar") as HTMLProgressElement;
-    ($("go") as HTMLButtonElement).hidden = true; $("to-stamp").hidden = true; $("cancel").hidden = false; bar.hidden = false; err();
+    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement, ts = $("to-stamp") as HTMLButtonElement;
+    go.hidden = tc.hidden = ts.hidden = true; $("cancel").hidden = false; bar.hidden = false; err();
     try {
       const out = await PDFDocument.create();
-      for (let i = 0; i < files.length; i++) {
+      for (let i = 0; i < items.length; i++) {
         if (cancelled) throw new Error("cancelled");
-        $("status").textContent = `Adding ${i + 1} of ${files.length}`; bar.value = i / files.length;
-        let src: PDFDocument;
-        try { src = await PDFDocument.load(await files[i].arrayBuffer()); }
-        catch { throw new Error(`Could not read "${files[i].name}". It may be damaged or password-protected.`); }
-        (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+        const it = items[i];
+        $("status").textContent = `Adding ${i + 1} of ${items.length}`; bar.value = i / items.length;
+        let src = it.doc;
+        if (!src) {
+          try { src = await PDFDocument.load(await it.file.arrayBuffer()); }
+          catch { throw new Error(`Could not read "${it.file.name}". It may be damaged or password-protected.`); }
+        }
+        const indices = parseRange(it.range, src.getPageCount());
+        if (typeof indices === "string") throw new Error(`${it.file.name}: ${indices}`);
+        (await out.copyPages(src, indices)).forEach((p) => out.addPage(p));
         await new Promise((r) => setTimeout(r));
       }
       $("status").textContent = "Saving...";
       const bytes = await out.save();
-      const outName = baseName(files[0]) + "_merged.pdf";
+      const outName = baseName(items[0].file) + "_merged.pdf";
       if (next) return await handOff(bytes as BlobPart, outName, "application/pdf", next);
       const saved = await download(bytes as BlobPart, outName, "application/pdf");
       $("status").textContent = saved ? `Done. ${out.getPageCount()} pages (${fmt(bytes.length)}).` : "";
     } catch (e: any) {
       $("status").textContent = ""; err(e?.message === "cancelled" ? "Cancelled." : e?.message || "Merge failed.");
-    } finally { bar.hidden = true; $("cancel").hidden = true; ($("go") as HTMLButtonElement).hidden = false; $("to-stamp").hidden = false; }
+    } finally {
+      bar.hidden = true; $("cancel").hidden = true;
+      go.hidden = tc.hidden = ts.hidden = false;
+    }
   }
+
   const input = $("file") as HTMLInputElement;
   wireDrop($("drop"), input, add);
   $("add").onclick = () => input.click();
+  $("rev").onclick = () => { items.reverse(); show(); };
   $("go").onclick = () => run();
+  $("to-comp").onclick = () => run("/compress");
   $("to-stamp").onclick = () => run("/stamp");
   $("cancel").onclick = () => (cancelled = true);
   takeShared().then((fs) => fs.length && add(fs));

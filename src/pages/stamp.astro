@@ -12,6 +12,8 @@ import Seo from "../components/Seo.astro";
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
 
+    <div class="ws">
+      <div class="ws-main">
     <div class="card sub">
       <div class="row" style="justify-content:space-between;margin:0">
         <b>Live preview</b>
@@ -29,12 +31,15 @@ import Seo from "../components/Seo.astro";
       </div>
     </div>
 
+      </div>
+      <aside class="ws-side">
     <div class="card sub">
       <label class="check"><input id="pn" type="checkbox" checked />Add page numbers</label>
       <div id="pn-opts" class="sub" style="margin:0">
-        <label class="field">Position<select id="pos"><option value="bc">Bottom center</option><option value="br">Bottom right</option><option value="bl">Bottom left</option><option value="tc">Top center</option></select></label>
+        <label class="field">Position<select id="pos"><option value="bc">Bottom center</option><option value="br">Bottom right</option><option value="bl">Bottom left</option><option value="tc">Top center</option><option value="tl">Top left</option><option value="tr">Top right</option></select></label>
         <label class="field">Format<select id="fmt"><option value="n">1</option><option value="pn">Page 1</option><option value="of">Page 1 of 10</option></select></label>
         <label class="field">Start at<input id="start" type="number" min="1" value="1" inputmode="numeric" /></label>
+        <label class="field">Prefix / Bates (optional)<input id="prefix" type="text" maxlength="20" placeholder="e.g. DOC- or Exhibit-" autocomplete="off" /></label>
         <label class="field">Margin<select id="margin"><option value="14">Tight</option><option value="24" selected>Normal</option><option value="40">Wide</option></select></label>
         <label class="check"><input id="skip1" type="checkbox" />Skip first page (cover page)</label>
       </div>
@@ -94,6 +99,8 @@ import Seo from "../components/Seo.astro";
     <div class="actions">
       <p id="status" role="status" aria-live="polite"></p>
       <button id="go" class="btn pri" type="button">Save PDF</button>
+    </div>
+      </aside>
     </div>
   </section>
   <Seo h="Add page numbers and watermarks privately" p="Number pages (with cover-page skip), stamp text or upload a PNG/JPG logo watermark with live preview. Your file stays on your device." steps={["Choose your PDF.","Adjust page numbers or watermark while watching the live preview.","Tap Save PDF."]} faq={[["Can I skip numbering the cover page?","Yes. Check Skip first page under Page numbers."],["Can I use a logo or Urdu text as a watermark?","Yes. Choose Image / Logo under Watermark and upload any PNG or JPG."]]} />
@@ -249,7 +256,7 @@ import Seo from "../components/Seo.astro";
     }
   }
 
-  ["pn", "pos", "fmt", "start", "margin", "skip1", "wmt", "wmc", "wml", "wma", "wmo", "wms"].forEach((id) => {
+  ["pn", "pos", "fmt", "start", "prefix", "margin", "skip1", "wmt", "wmc", "wml", "wma", "wmo", "wms"].forEach((id) => {
     $(id).addEventListener("input", drawOverlay);
     $(id).addEventListener("change", drawOverlay);
   });
@@ -327,8 +334,9 @@ import Seo from "../components/Seo.astro";
         }
 
         if (pn && !(skip1 && i === 0)) {
-          const num = start + (i - skipOffset), f = v("fmt");
-          const t = f === "of" ? `Page ${num} of ${total}` : f === "pn" ? `Page ${num}` : String(num);
+          const num = start + (i - skipOffset), f = v("fmt"), pre = v("prefix").trim();
+          const numStr = pre ? pre + String(num).padStart(3, "0") : String(num);
+          const t = f === "of" ? `${pre ? pre + " " : "Page "}${num} of ${total}` : f === "pn" ? `${pre ? pre + " " : "Page "}${num}` : numStr;
           const size = 10, tw = font.widthOfTextAtSize(t, size), pos = v("pos");
           const vx = pos.endsWith("r") ? visW - tw - mrg : pos.endsWith("l") ? mrg : (visW - tw) / 2;
           const vy = pos.startsWith("t") ? visH - mrg - size : mrg;

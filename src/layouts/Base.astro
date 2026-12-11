@@ -17,6 +17,17 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
   <meta name="robots" content={indexable ? "index,follow" : "noindex"} />
   {site && <link rel="canonical" href={site + path} />}
   <meta id="meta-tc" name="theme-color" content="#0D090F" />
+  <script is:inline>
+    try {
+      var t = localStorage.getItem("zehnix-pdf-theme");
+      if (t === "light" || t === "dark") {
+        document.documentElement.dataset.theme = t;
+        document.getElementById("meta-tc").content = t === "light" ? "#FFF5F5" : "#0D090F";
+      } else if (matchMedia("(prefers-color-scheme:light)").matches) {
+        document.getElementById("meta-tc").content = "#FFF5F5";
+      }
+    } catch (e) {}
+  </script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -59,8 +70,8 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     html[data-theme="dark"] .logo-dark{display:block}
 
     *{box-sizing:border-box}
-    html{-webkit-text-size-adjust:100%;scroll-padding-top:5rem;overflow-x:clip}
-    body{margin:0;background:var(--ink);color:var(--tx);font:1rem/1.55 var(--ui);min-height:100dvh;-webkit-tap-highlight-color:transparent}
+    html{-webkit-text-size-adjust:100%;scroll-padding-top:5rem;overflow-x:clip;background:var(--ink);color:var(--tx)}
+    body{margin:0;background:var(--ink);color:var(--tx);font:1rem/1.55 var(--ui);min-height:100dvh;-webkit-tap-highlight-color:transparent;overflow-x:clip}
     ::selection{background:var(--acc);color:var(--acc-ink)}
     a{color:inherit}h1,h2,h3{text-wrap:balance;margin:0}p{text-wrap:pretty}
     [hidden]{display:none!important}
@@ -74,17 +85,20 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .btn:active{transform:scale(.97)}
     .btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
     .btn.pri:focus-visible{outline-color:var(--tx)}
-    .btn.sm{min-height:44px;padding:0 .9rem;font-size:.9375rem}
+    .btn.sm{min-height:38px;padding:0 .6rem;font-size:.8125rem}
+    @media (min-width:38rem){.btn.sm{min-height:44px;padding:0 .9rem;font-size:.9375rem}}
     .btn:disabled{opacity:.45;cursor:not-allowed}
     @media (hover:hover) and (pointer:fine){.btn:hover:not(:disabled){border-color:var(--tx)}.btn.pri:hover:not(:disabled){background:var(--acc-hi)}}
     .ic{width:1.25rem;height:1.25rem;flex:none}
-    .top{display:flex;align-items:center;justify-content:space-between;min-height:4.25rem;gap:.75rem;padding-top:env(safe-area-inset-top)}
-    .logo{display:inline-flex;align-items:center;text-decoration:none;min-height:44px}
-    .logo img{height:38px;width:auto}
-    @media (min-width:36rem){.logo img{height:42px}}
-    .top-r{display:flex;gap:.4rem;align-items:center}
-    .hlink{text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:.35rem;padding-inline:.5rem;font-size:.9375rem;color:var(--mut)}
-    .hlink img{width:20px;height:20px}
+    .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;min-height:3.5rem;gap:.35rem;padding-top:max(.25rem,env(safe-area-inset-top));padding-bottom:.25rem}
+    .logo{display:inline-flex;align-items:center;text-decoration:none;min-height:40px;min-width:0;flex:0 1 auto}
+    .logo img{height:32px;width:auto;max-width:45vw;object-fit:contain}
+    @media (min-width:38rem){.top{min-height:4.25rem;gap:.75rem}.logo img{height:40px;max-width:none}}
+    .top-r{display:flex;gap:.25rem;align-items:center;flex-wrap:nowrap;justify-content:flex-end;min-width:0;flex:0 0 auto}
+    .hlink{text-decoration:none;font-weight:600;min-height:38px;display:inline-flex;align-items:center;gap:.25rem;padding-inline:.3rem;font-size:.8125rem;color:var(--mut);white-space:nowrap}
+    @media (min-width:38rem){.top-r{gap:.45rem}.hlink{min-height:44px;font-size:.9375rem;padding-inline:.5rem}}
+    @media (max-width:37.99rem){.hlink span{display:none}}
+    .hlink img{width:20px;height:20px;flex:none}
     @media (hover:hover) and (pointer:fine){.hlink:hover{color:var(--tx)}}
     .chips ul{display:flex;gap:.5rem;list-style:none;margin:0 0 1rem;padding:.15rem 0;overflow-x:auto;scrollbar-width:none}
     .chips ul::-webkit-scrollbar{display:none}
@@ -96,7 +110,8 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .foot li a{display:inline-flex;min-height:44px;align-items:center}
     .foot p{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0;color:var(--tx)}
     .foot .hub-link{display:inline-flex;align-items:center;gap:.35rem;font-weight:700;color:var(--acc-ic);text-decoration:underline;text-underline-offset:3px}
-    #install{min-height:44px}
+    #install{min-height:38px}
+    @media (min-width:38rem){#install{min-height:44px}}
     #toast{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));max-width:26rem;margin-inline:auto;background:var(--ink3);border:1px solid var(--acc);border-radius:var(--r1);padding:.75rem 1rem;display:flex;gap:1rem;align-items:center;justify-content:space-between;z-index:100}
     #toast button{min-height:44px;padding:0 1rem;border:0;border-radius:8px;background:var(--acc);color:var(--acc-ink);font:700 1rem var(--ui)}
     #ibar{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));max-width:34rem;margin-inline:auto;background:var(--ink3);border:1px solid var(--acc);border-radius:var(--r2);padding:1rem;display:grid;gap:.75rem;z-index:90}
@@ -120,6 +135,8 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     <symbol id="i-stamp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 16h6M9.5 8.5h5"/></symbol>
     <symbol id="i-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/></symbol>
+    <symbol id="i-redact" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7 9h10M7 13h6" stroke-width="2.5"/><path d="M7 17h10"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
     <symbol id="i-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
@@ -129,7 +146,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
       <img class="logo-light" src="/logos/logo-horizontal-transparent-light.svg" width="152" height="42" alt="Zehnix-PDF" />
     </a>
     <span class="top-r">
-      <a class="hlink" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" title="Zehnix Hub">
+      <a class="hlink" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" title="Zehnix Hub" aria-label="Zehnix Hub">
         <img class="logo-dark" src="/logos/zehnix-hub-dark.svg" width="20" height="20" alt="" />
         <img class="logo-light" src="/logos/zehnix-hub-light.svg" width="20" height="20" alt="" />
         <span>Hub</span>

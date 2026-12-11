@@ -1,0 +1,268 @@
+---
+import Base from "../layouts/Base.astro";
+import "../styles/tool.css";
+import ToolHead from "../components/ToolHead.astro";
+import DropZone from "../components/DropZone.astro";
+import Seo from "../components/Seo.astro";
+---
+<Base title="Redact PDF online, free and private | Zehnix-PDF" description="Permanently black out sensitive text or areas in a PDF on your device. Redacted pages are flattened so nothing can be recovered." path="/redact" narrow>
+<main class="tool" id="main">
+  <ToolHead title="Redact PDF" lede="Drag boxes over sensitive info. Redacted pages are flattened so hidden text cannot be recovered." />
+  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <section id="tool" hidden>
+    <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
+    <div class="ws">
+      <div class="ws-main">
+        <div class="card sub">
+          <div class="row" style="justify-content:space-between;margin:0">
+            <span class="row" style="margin:0">
+              <button id="prev" class="btn sm" type="button">Previous</button>
+              <span id="pg"></span>
+              <button id="next" class="btn sm" type="button">Next</button>
+            </span>
+            <span class="row" style="margin:0">
+              <button id="zoom" class="btn sm" type="button" aria-pressed="false">Zoom 2×</button>
+              <button id="undo" class="btn sm" type="button">Undo</button>
+              <button id="clr" class="btn sm" type="button">Clear page</button>
+            </span>
+          </div>
+          <div class="pv-wrap">
+            <div id="pv" class="pv" style="touch-action:none;cursor:crosshair">
+              <canvas id="view" aria-label="Page preview. Drag to draw a redaction box."></canvas>
+              <div id="boxes" class="overlay" style="pointer-events:auto"></div>
+            </div>
+          </div>
+          <p class="note" style="margin:0">Drag across any area to redact it. Tap an existing box to remove it.</p>
+        </div>
+      </div>
+
+      <aside class="ws-side">
+        <div class="card sub">
+          <b>Redaction style</b>
+          <label class="field">Fill color
+            <select id="col">
+              <option value="#000000" selected>Solid Black</option>
+              <option value="#ffffff">Solid White</option>
+            </select>
+          </label>
+          <p class="note" style="margin:0">Only pages with redactions are rasterized (200 DPI) so covered text is permanently destroyed. Untouched pages stay crisp vector.</p>
+        </div>
+
+        <div class="actions">
+          <p id="sum" aria-live="polite"></p>
+          <progress id="bar" max="1" value="0" hidden></progress>
+          <p id="status" role="status" aria-live="polite"></p>
+          <button id="go" class="btn pri" type="button">Save redacted PDF</button>
+          <div class="chain">
+            <span>Next:</span>
+            <button id="to-comp" class="btn sm" type="button">Save &amp; compress</button>
+            <button id="to-sign" class="btn sm" type="button">Save &amp; sign</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+  <Seo h="True PDF redaction in your browser" p="Drawing a black rectangle in a viewer does not remove the text underneath. Zehnix-PDF flattens redacted pages into high-resolution images with your boxes baked in, permanently removing the underlying text." steps={["Choose your PDF.","Drag rectangles over sensitive text or details.","Save your permanently redacted PDF."]} faq={[["Can someone still copy hidden text?","No. Pages you redact are converted into flat images with the black-out baked in, destroying the underlying text layer."],["Are untouched pages changed?","No. Pages without redaction boxes stay original vector pages."]]} />
+</main>
+<script>
+  import { PDFDocument } from "pdf-lib";
+  import { openPdf } from "../scripts/pdfjs";
+  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop, yieldUI } from "../scripts/util";
+
+  const MAX = cap(100);
+  type Box = { x: number; y: number; w: number; h: number; col: string };
+  let bytes: ArrayBuffer | null = null, doc: any = null, base = "document", cur = 1, n = 1;
+  const map = new Map<number, Box[]>();
+  const err = (m = "") => ($("err").textContent = m);
+  const col = () => ($("col") as HTMLSelectElement).value;
+
+  function totalBoxes() {
+    let t = 0;
+    map.forEach((bs) => (t += bs.length));
+    return t;
+  }
+
+  function updateSum() {
+    const t = totalBoxes(), pCount = [...map.values()].filter((b) => b.length > 0).length;
+    $("sum").textContent = t ? `${t} redaction${t === 1 ? "" : "s"} across ${pCount} page${pCount === 1 ? "" : "s"}` : "Drag on the page to mark areas to redact.";
+    ($("go") as HTMLButtonElement).disabled = !t;
+    ($("to-comp") as HTMLButtonElement).disabled = !t;
+    ($("to-sign") as HTMLButtonElement).disabled = !t;
+  }
+
+  function renderBoxes() {
+    const wrap = $("boxes");
+    wrap.textContent = "";
+    const bs = map.get(cur) ?? [];
+    bs.forEach((b, idx) => {
+      const el = document.createElement("div");
+      el.className = "red-box";
+      el.title = "Tap to remove redaction";
+      el.style.left = b.x * 100 + "%";
+      el.style.top = b.y * 100 + "%";
+      el.style.width = b.w * 100 + "%";
+      el.style.height = b.h * 100 + "%";
+      el.style.background = b.col;
+      el.onclick = (e) => {
+        e.stopPropagation();
+        bs.splice(idx, 1);
+        renderBoxes();
+        updateSum();
+      };
+      wrap.append(el);
+    });
+  }
+
+  async function showPage(p: number) {
+    if (!doc) return;
+    cur = Math.max(1, Math.min(n, p));
+    const page = await doc.getPage(cur);
+    const vp = page.getViewport({ scale: 1.5 });
+    const c = $("view") as HTMLCanvasElement;
+    c.width = vp.width; c.height = vp.height;
+    await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
+    page.cleanup();
+    $("pg").textContent = `Page ${cur} of ${n}`;
+    ($("prev") as HTMLButtonElement).disabled = cur <= 1;
+    ($("next") as HTMLButtonElement).disabled = cur >= n;
+    renderBoxes();
+  }
+
+  // Drag-to-draw redaction box
+  let dragStart: { x: number; y: number; el: HTMLDivElement } | null = null;
+  const boxesEl = $("boxes");
+  boxesEl.onpointerdown = (e) => {
+    if ((e.target as HTMLElement).classList.contains("red-box")) return;
+    e.preventDefault();
+    boxesEl.setPointerCapture(e.pointerId);
+    const r = boxesEl.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    const el = document.createElement("div");
+    el.className = "red-box";
+    el.style.background = col();
+    el.style.left = x * 100 + "%";
+    el.style.top = y * 100 + "%";
+    el.style.width = "0%";
+    el.style.height = "0%";
+    boxesEl.append(el);
+    dragStart = { x, y, el };
+  };
+  boxesEl.onpointermove = (e) => {
+    if (!dragStart) return;
+    const r = boxesEl.getBoundingClientRect();
+    const cx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const cy = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    const left = Math.min(dragStart.x, cx), top = Math.min(dragStart.y, cy);
+    const w = Math.abs(cx - dragStart.x), h = Math.abs(cy - dragStart.y);
+    dragStart.el.style.left = left * 100 + "%";
+    dragStart.el.style.top = top * 100 + "%";
+    dragStart.el.style.width = w * 100 + "%";
+    dragStart.el.style.height = h * 100 + "%";
+  };
+  const endDrag = (e: PointerEvent) => {
+    if (!dragStart) return;
+    const r = boxesEl.getBoundingClientRect();
+    const cx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    const cy = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    const x = Math.min(dragStart.x, cx), y = Math.min(dragStart.y, cy);
+    const w = Math.abs(cx - dragStart.x), h = Math.abs(cy - dragStart.y);
+    dragStart.el.remove();
+    dragStart = null;
+    if (w > 0.01 && h > 0.01) {
+      const bs = map.get(cur) ?? [];
+      bs.push({ x, y, w, h, col: col() });
+      map.set(cur, bs);
+      renderBoxes();
+      updateSum();
+    }
+  };
+  boxesEl.onpointerup = endDrag;
+  boxesEl.onpointercancel = endDrag;
+
+  $("undo").onclick = () => { const bs = map.get(cur); if (bs?.length) { bs.pop(); renderBoxes(); updateSum(); } };
+  $("clr").onclick = () => { map.delete(cur); renderBoxes(); updateSum(); };
+  $("prev").onclick = () => showPage(cur - 1);
+  $("next").onclick = () => showPage(cur + 1);
+  $("zoom").onclick = () => {
+    const z = $("pv").classList.toggle("zoom");
+    $("zoom").setAttribute("aria-pressed", String(z));
+  };
+
+  async function load(f: File) {
+    err();
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err(`File is over ${mbText(MAX)}. Use a smaller PDF.`);
+    try { bytes = await f.arrayBuffer(); doc = await openPdf(bytes); }
+    catch (e: any) { return err(e?.name === "PasswordException" ? "This PDF is password-protected. Remove the password first." : "That does not look like a valid PDF."); }
+    base = baseName(f); n = doc.numPages; map.clear();
+    $("fname").textContent = f.name; $("pages").textContent = String(n);
+    $("drop").hidden = true; $("tool").hidden = false;
+    await showPage(1);
+    updateSum();
+  }
+
+  async function run(next?: string) {
+    if (!bytes || !doc || !totalBoxes()) return;
+    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement, ts = $("to-sign") as HTMLButtonElement;
+    const bar = $("bar") as HTMLProgressElement;
+    go.disabled = tc.disabled = ts.disabled = true; bar.hidden = false; err();
+    try {
+      const src = await PDFDocument.load(bytes);
+      const out = await PDFDocument.create();
+      for (let p = 1; p <= n; p++) {
+        bar.value = (p - 1) / n;
+        const bs = map.get(p);
+        if (!bs?.length) {
+          const [copied] = await out.copyPages(src, [p - 1]);
+          out.addPage(copied);
+        } else {
+          $("status").textContent = `Flattening redacted page ${p} of ${n}...`;
+          const page = await doc.getPage(p);
+          const v0 = page.getViewport({ scale: 1 });
+          let s = 200 / 72;
+          if (v0.width * v0.height * s * s > 16e6) s = Math.sqrt(16e6 / (v0.width * v0.height));
+          const vp = page.getViewport({ scale: s });
+          const c = document.createElement("canvas");
+          c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          const ctx = c.getContext("2d")!;
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+          page.cleanup();
+          for (const b of bs) {
+            ctx.fillStyle = b.col;
+            ctx.fillRect(b.x * c.width, b.y * c.height, b.w * c.width, b.h * c.height);
+          }
+          const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.92));
+          c.width = c.height = 0;
+          if (!blob) throw new Error("Could not render redacted page.");
+          const img = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+          const pw = v0.width, ph = v0.height;
+          out.addPage([pw, ph]).drawImage(img, { x: 0, y: 0, width: pw, height: ph });
+        }
+        await yieldUI();
+      }
+      $("status").textContent = "Saving...";
+      const resBytes = await out.save();
+      const outName = base + "_redacted.pdf";
+      if (next) return await handOff(resBytes as BlobPart, outName, "application/pdf", next);
+      const saved = await download(resBytes as BlobPart, outName, "application/pdf");
+      $("status").textContent = saved ? `Done (${fmt(resBytes.length)}).` : "";
+    } catch (e: any) {
+      $("status").textContent = "";
+      err(e?.message || "Could not redact this PDF.");
+    } finally {
+      bar.hidden = true;
+      updateSum();
+    }
+  }
+
+  const input = $("file") as HTMLInputElement;
+  wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
+  $("reset").onclick = () => { doc?.destroy(); doc = null; bytes = null; map.clear(); $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("go").onclick = () => run();
+  $("to-comp").onclick = () => run("/compress");
+  $("to-sign").onclick = () => run("/sign");
+  takeShared().then((fs) => fs[0] && load(fs[0]));
+</script>
+</Base>

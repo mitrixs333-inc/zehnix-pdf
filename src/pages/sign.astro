@@ -12,6 +12,42 @@ import Seo from "../components/Seo.astro";
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
 
+    <div class="ws">
+      <div class="ws-main">
+    <div class="card sub">
+      <b>2. Place and resize on page</b>
+      <div class="row">
+        <button id="prev" class="btn sm" type="button">Previous</button>
+        <span id="pg"></span>
+        <button id="next" class="btn sm" type="button">Next</button>
+        <button id="zoom" class="btn sm" type="button" aria-pressed="false">Zoom 2×</button>
+        <button id="rm" class="btn sm" type="button">Remove here</button>
+        <button id="apply-all" class="btn sm" type="button">Apply to all pages</button>
+        <button id="apply-rest" class="btn sm" type="button">Skip page 1</button>
+      </div>
+      <div class="row">
+        <span>Size:</span>
+        <button id="sz-down" class="btn sm" type="button" aria-label="Smaller">−</button>
+        <button id="sz-s" class="btn sm" type="button">S</button>
+        <button id="sz-m" class="btn sm" type="button">M</button>
+        <button id="sz-l" class="btn sm" type="button">L</button>
+        <button id="sz-up" class="btn sm" type="button" aria-label="Larger">+</button>
+        <label class="check" style="margin-left:.25rem"><input id="lock-ar" type="checkbox" checked />Keep aspect ratio</label>
+      </div>
+      <div class="pv-wrap">
+        <div id="pv" class="pv">
+          <canvas id="view" aria-label="Page preview. Tap to place the signature."></canvas>
+          <div id="mark" class="mark" hidden>
+            <img id="mark-img" alt="" />
+            <div id="mark-h" class="mark-h" aria-label="Drag to resize"></div>
+          </div>
+        </div>
+      </div>
+      <p class="note" style="margin:0">Tap the page to place, drag the signature to move it, or drag its yellow corner to resize.</p>
+    </div>
+
+      </div>
+      <aside class="ws-side">
     <div class="card sub">
       <b>1. Create your signature</b>
       <div class="tabs" role="tablist" aria-label="Signature method">
@@ -59,41 +95,14 @@ import Seo from "../components/Seo.astro";
       <label class="check"><input id="rem" type="checkbox" />Remember this signature on this device</label>
     </div>
 
-    <div class="card sub">
-      <b>2. Place and resize on page</b>
-      <div class="row">
-        <button id="prev" class="btn sm" type="button">Previous</button>
-        <span id="pg"></span>
-        <button id="next" class="btn sm" type="button">Next</button>
-        <button id="zoom" class="btn sm" type="button" aria-pressed="false">Zoom 2×</button>
-        <button id="rm" class="btn sm" type="button">Remove here</button>
-      </div>
-      <div class="row">
-        <span>Size:</span>
-        <button id="sz-down" class="btn sm" type="button" aria-label="Smaller">−</button>
-        <button id="sz-s" class="btn sm" type="button">S</button>
-        <button id="sz-m" class="btn sm" type="button">M</button>
-        <button id="sz-l" class="btn sm" type="button">L</button>
-        <button id="sz-up" class="btn sm" type="button" aria-label="Larger">+</button>
-        <label class="check" style="margin-left:.25rem"><input id="lock-ar" type="checkbox" checked />Keep aspect ratio</label>
-      </div>
-      <div class="pv-wrap">
-        <div id="pv" class="pv">
-          <canvas id="view" aria-label="Page preview. Tap to place the signature."></canvas>
-          <div id="mark" class="mark" hidden>
-            <img id="mark-img" alt="" />
-            <div id="mark-h" class="mark-h" aria-label="Drag to resize"></div>
-          </div>
-        </div>
-      </div>
-      <p class="note" style="margin:0">Tap the page to place, drag the signature to move it, or drag its yellow corner to resize.</p>
-    </div>
-
     <p class="note">A drawn or uploaded signature is an image, not a certified cryptographic signature.</p>
     <div class="actions">
       <p id="sum" aria-live="polite"></p>
       <p id="status" role="status" aria-live="polite"></p>
       <button id="go" class="btn pri" type="button">Save signed PDF</button>
+          <div class="chain"><span>Next:</span><button id="to-comp" class="btn sm" type="button">Save &amp; compress</button></div>
+    </div>
+      </aside>
     </div>
   </section>
   <Seo h="Sign a PDF without uploading it" p="Draw on a large pad, upload a photo of your signature with automatic white-background cleanup, or type your name. Everything stays on your device." steps={["Choose your PDF.","Draw, upload, or type your signature.","Tap the page to place it, drag to adjust, then save."]} faq={[["Can I remove the white paper background from a photo?","Yes. Upload a photo of your signature on white paper and adjust the Background cleanup slider."],["Is this a legal digital signature?","It adds your signature as an image, like signing on paper. It is not a certificate-based signature."]]} />
@@ -131,7 +140,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument, degrees } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
 
   const MAX = cap(100);
   const REM_KEY = "zehnix-pdf-saved-sig";
@@ -421,6 +430,8 @@ import Seo from "../components/Seo.astro";
   };
 
   $("rm").onclick = () => { place.delete(cur); renderMark(); };
+  $("apply-all").onclick = () => { const p = place.get(cur); if (!p) return err("Place your signature on this page first."); err(); for (let k = 1; k <= n; k++) place.set(k, { ...p }); renderMark(); };
+  $("apply-rest").onclick = () => { const p = place.get(cur); if (!p) return err("Place your signature on this page first."); err(); for (let k = 2; k <= n; k++) place.set(k, { ...p }); renderMark(); };
   $("prev").onclick = () => { if (cur > 1) { cur--; show(); } };
   $("next").onclick = () => { if (cur < n) { cur++; show(); } };
 
@@ -435,9 +446,9 @@ import Seo from "../components/Seo.astro";
     $("drop").hidden = true; $("tool").hidden = false; show();
   }
 
-  async function run() {
+  async function run(next?: string) {
     if (!place.size || !pdfBytes) return;
-    const go = $("go") as HTMLButtonElement; go.disabled = true; err(); $("status").textContent = "Saving...";
+    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement; go.disabled = tc.disabled = true; err(); $("status").textContent = "Saving...";
     try {
       const pdf = await PDFDocument.load(pdfBytes), pages = pdf.getPages();
       const cache = new Map<Uint8Array, any>();
@@ -457,16 +468,19 @@ import Seo from "../components/Seo.astro";
         pg.drawImage(img, { x: cx + ox, y: cy + oy, width: w, height: h, rotate: degrees(rot) });
       }
       const out = await pdf.save();
-      const saved = await download(out as BlobPart, base + "_signed.pdf", "application/pdf");
+      const outName = base + "_signed.pdf";
+      if (next) return await handOff(out as BlobPart, outName, "application/pdf", next);
+      const saved = await download(out as BlobPart, outName, "application/pdf");
       $("status").textContent = saved ? `Done. Saved (${fmt(out.length)}).` : "";
     } catch { $("status").textContent = ""; err("Could not sign this PDF. It may be damaged or encrypted."); }
-    finally { go.disabled = false; }
+    finally { go.disabled = tc.disabled = false; }
   }
 
   const input = $("file") as HTMLInputElement;
   wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
   $("reset").onclick = () => { doc?.destroy(); doc = null; pdfBytes = null; place.clear(); $("tool").hidden = true; $("drop").hidden = false; err(); };
-  $("go").onclick = run;
+  $("go").onclick = () => run();
+  $("to-comp").onclick = () => run("/compress");
   takeShared().then((fs) => fs[0] && load(fs[0]));
 </script>
 </Base>

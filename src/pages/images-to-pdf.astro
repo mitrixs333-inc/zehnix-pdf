@@ -5,51 +5,104 @@ import ToolHead from "../components/ToolHead.astro";
 import DropZone from "../components/DropZone.astro";
 import Seo from "../components/Seo.astro";
 ---
-<Base title="Images to PDF online, free and private | Zehnix-PDF" description="Turn JPG, PNG and WebP images into one PDF in your browser. Nothing is uploaded." path="/images-to-pdf" narrow>
+<Base title="Images to PDF online, free and private | Zehnix-PDF" description="Turn JPG, PNG and WebP images into one PDF in your browser with page size and margin options. Nothing is uploaded." path="/images-to-pdf" narrow>
 <main class="tool" id="main">
-  <ToolHead title="Images to PDF" lede="Turn photos and screenshots into one PDF." />
+  <ToolHead title="Images to PDF" lede="Turn photos and screenshots into one PDF with custom page size and margins." />
   <DropZone title="Choose images" hint="JPG, PNG or WebP. Up to 100 images." accept="image/*" multiple />
   <section id="tool" hidden>
-    <ul id="list" class="list"></ul>
-    <button id="add" class="btn" type="button">Add more images</button>
-    <label class="field" style="margin-top:1rem">Page size
-      <select id="size"><option value="fit">Same as image</option><option value="a4">A4 (portrait or landscape)</option></select>
-    </label>
-    <div class="actions">
-      <p id="sum" aria-live="polite"></p>
-      <progress id="bar" max="1" value="0" hidden></progress>
-      <p id="status" role="status" aria-live="polite"></p>
-      <div class="row" style="margin:0">
-        <button id="go" class="btn pri" type="button">Create PDF</button>
-        <button id="to-comp" class="btn sm" type="button">Create &amp; compress</button>
-        <button id="cancel" class="btn" type="button" hidden>Cancel</button>
+    <div class="ws">
+      <div class="ws-main">
+        <div class="row" style="justify-content:space-between;margin:0">
+          <button id="add" class="btn sm" type="button">+ Add more images</button>
+          <button id="rev" class="btn sm" type="button">Reverse order</button>
+        </div>
+        <ul id="list" class="list"></ul>
       </div>
+
+      <aside class="ws-side">
+        <div class="card sub">
+          <b>Page layout</b>
+          <label class="field">Page size
+            <select id="size">
+              <option value="fit">Same as image</option>
+              <option value="a4" selected>A4 (auto portrait/landscape)</option>
+              <option value="letter">US Letter (auto portrait/landscape)</option>
+            </select>
+          </label>
+          <label id="m-wrap" class="field">Margin
+            <select id="margin">
+              <option value="0">None (edge to edge)</option>
+              <option value="24" selected>Small</option>
+              <option value="48">Normal</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions">
+          <p id="sum" aria-live="polite"></p>
+          <progress id="bar" max="1" value="0" hidden></progress>
+          <p id="status" role="status" aria-live="polite"></p>
+          <button id="go" class="btn pri" type="button">Create PDF</button>
+          <button id="cancel" class="btn" type="button" hidden>Cancel</button>
+          <div class="chain">
+            <span>Next:</span>
+            <button id="to-comp" class="btn sm" type="button">Create &amp; compress</button>
+            <button id="to-stamp" class="btn sm" type="button">Create &amp; number</button>
+          </div>
+        </div>
+      </aside>
     </div>
   </section>
-  <Seo h="Photos to PDF, privately" p="Photos are saved as high-quality JPEG and capped at 4000 px on the long side so large phone pictures stay fast. Small PNGs are kept lossless, while huge PNGs are resized so the PDF stays fast." steps={["Choose images, or take photos with your phone camera from the picker.","Order them with the arrows.","Tap Create PDF."]} faq={[["Can I use my phone camera?","Yes. On most phones the image picker has a Camera option."],["Is the order kept?","Yes. Pages follow the order of the list."]]} />
+  <Seo h="Photos to PDF, privately" p="Photos are saved as high-quality JPEG and capped at 4000 px on the long side so large phone pictures stay fast. Small PNGs are kept lossless, while huge PNGs are resized so the PDF stays fast." steps={["Choose images, or take photos with your phone camera.","Order them and pick A4, Letter, or Fit.","Tap Create PDF."]} faq={[["Can I use my phone camera?","Yes. On most phones the image picker has a Camera option."],["Is the order kept?","Yes. Pages follow the order of the list."]]} />
 </main>
 <script>
   import { PDFDocument } from "pdf-lib";
-  import { baseName, download, handOff, fmt, renderList, takeShared, wireDrop } from "../scripts/util";
+  import { baseName, download, handOff, fmt, takeShared, wireDrop } from "../scripts/util";
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-  const files: File[] = [];
+  type ImgItem = { file: File; thumb: string };
+  const items: ImgItem[] = [];
   let cancelled = false;
   const err = (m = "") => ($("err").textContent = m);
 
   function show() {
-    $("tool").hidden = !files.length; $("drop").hidden = !!files.length;
-    renderList($("list"), files, show);
-    $("sum").textContent = `${files.length} image${files.length === 1 ? "" : "s"}, ${fmt(files.reduce((s, f) => s + f.size, 0))}`;
-    ($("go") as HTMLButtonElement).disabled = !files.length;
-    ($("to-comp") as HTMLButtonElement).disabled = !files.length;
+    $("tool").hidden = !items.length; $("drop").hidden = !!items.length;
+    const ul = $("list"); ul.textContent = "";
+    items.forEach((it, i) => {
+      const li = document.createElement("li");
+      const img = Object.assign(document.createElement("img"), { className: "thumb", src: it.thumb, alt: "" });
+      const meta = document.createElement("div"); meta.className = "meta";
+      const nm = Object.assign(document.createElement("span"), { className: "nm", textContent: `${i + 1}. ${it.file.name}` });
+      const sz = Object.assign(document.createElement("span"), { className: "sz", textContent: fmt(it.file.size) });
+      meta.append(nm, sz);
+      const mk = (t: string, label: string, fn: () => void, dis = false) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = t; b.disabled = dis;
+        b.setAttribute("aria-label", `${label}: ${it.file.name}`);
+        b.onclick = () => { fn(); show(); };
+        return b;
+      };
+      li.append(img, meta,
+        mk("↑", "Move up", () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; }, i === 0),
+        mk("↓", "Move down", () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; }, i === items.length - 1),
+        mk("✕", "Remove", () => { URL.revokeObjectURL(it.thumb); items.splice(i, 1); }));
+      ul.append(li);
+    });
+    $("sum").textContent = `${items.length} image${items.length === 1 ? "" : "s"}, ${fmt(items.reduce((s, it) => s + it.file.size, 0))}`;
+    const dis = !items.length;
+    ($("go") as HTMLButtonElement).disabled = dis;
+    ($("to-comp") as HTMLButtonElement).disabled = dis;
+    ($("to-stamp") as HTMLButtonElement).disabled = dis;
+    $("m-wrap").hidden = ($("size") as HTMLSelectElement).value === "fit";
   }
+
   function add(fs: File[]) {
     err();
     const ok = fs.filter((f) => f.type.startsWith("image/"));
     if (ok.length < fs.length) err("Some files were skipped. Only images are accepted.");
-    if (files.length + ok.length > 100) { err("Maximum is 100 images."); return show(); }
-    files.push(...ok); show();
+    if (items.length + ok.length > 100) { err("Maximum is 100 images."); return show(); }
+    for (const file of ok) items.push({ file, thumb: URL.createObjectURL(file) });
+    show();
   }
+
   async function toCanvasJpeg(bmp: ImageBitmap, maxSide: number) {
     const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
     const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
@@ -60,6 +113,7 @@ import Seo from "../components/Seo.astro";
     if (!blob) throw new Error("encode");
     return new Uint8Array(await blob.arrayBuffer());
   }
+
   async function embedImage(pdf: PDFDocument, f: File) {
     const bmp = await createImageBitmap(f);
     try {
@@ -71,43 +125,53 @@ import Seo from "../components/Seo.astro";
       bmp.close();
     }
   }
+
   async function run(next?: string) {
     cancelled = false;
-    const bar = $("bar") as HTMLProgressElement, a4 = ($("size") as HTMLSelectElement).value === "a4";
-    ($("go") as HTMLButtonElement).hidden = true; $("to-comp").hidden = true; $("cancel").hidden = false; bar.hidden = false; err();
+    const bar = $("bar") as HTMLProgressElement;
+    const szMode = ($("size") as HTMLSelectElement).value;
+    const margin = +($("margin") as HTMLSelectElement).value;
+    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement, ts = $("to-stamp") as HTMLButtonElement;
+    go.hidden = tc.hidden = ts.hidden = true; $("cancel").hidden = false; bar.hidden = false; err();
     try {
       const pdf = await PDFDocument.create();
-      for (let i = 0; i < files.length; i++) {
+      for (let i = 0; i < items.length; i++) {
         if (cancelled) throw new Error("cancelled");
-        $("status").textContent = `Adding ${i + 1} of ${files.length}`; bar.value = i / files.length;
-        const f = files[i];
+        $("status").textContent = `Adding ${i + 1} of ${items.length}`; bar.value = i / items.length;
+        const f = items[i].file;
         let img;
         try { img = await embedImage(pdf, f); }
         catch { throw new Error(`"${f.name}" could not be read. This format may not be supported by your browser.`); }
         let pw: number, ph: number, dw: number, dh: number, dx = 0, dy = 0;
-        if (!a4) { pw = dw = img.width * 0.75; ph = dh = img.height * 0.75; }
-        else {
-          [pw, ph] = img.width > img.height ? [841.89, 595.28] : [595.28, 841.89];
-          const k = Math.min((pw - 48) / img.width, (ph - 48) / img.height);
+        if (szMode === "fit") {
+          pw = dw = img.width * 0.75; ph = dh = img.height * 0.75;
+        } else {
+          const baseDims = szMode === "letter" ? [612, 792] : [595.28, 841.89];
+          [pw, ph] = img.width > img.height ? [baseDims[1], baseDims[0]] : [baseDims[0], baseDims[1]];
+          const k = Math.min((pw - margin * 2) / img.width, (ph - margin * 2) / img.height);
           dw = img.width * k; dh = img.height * k; dx = (pw - dw) / 2; dy = (ph - dh) / 2;
         }
         pdf.addPage([pw, ph]).drawImage(img, { x: dx, y: dy, width: dw, height: dh });
         await new Promise((r) => setTimeout(r));
       }
       const bytes = await pdf.save();
-      const outName = files.length === 1 ? baseName(files[0]) + ".pdf" : "images.pdf";
+      const outName = items.length === 1 ? baseName(items[0].file) + ".pdf" : "images.pdf";
       if (next) return await handOff(bytes as BlobPart, outName, "application/pdf", next);
       const saved = await download(bytes as BlobPart, outName, "application/pdf");
-      $("status").textContent = saved ? `Done. ${files.length} pages (${fmt(bytes.length)}).` : "";
+      $("status").textContent = saved ? `Done. ${items.length} pages (${fmt(bytes.length)}).` : "";
     } catch (e: any) {
       $("status").textContent = ""; err(e?.message === "cancelled" ? "Cancelled." : e?.message || "Could not create the PDF.");
-    } finally { bar.hidden = true; $("cancel").hidden = true; ($("go") as HTMLButtonElement).hidden = false; $("to-comp").hidden = false; }
+    } finally { bar.hidden = true; $("cancel").hidden = true; go.hidden = tc.hidden = ts.hidden = false; }
   }
+
   const input = $("file") as HTMLInputElement;
   wireDrop($("drop"), input, add);
   $("add").onclick = () => input.click();
+  $("rev").onclick = () => { items.reverse(); show(); };
+  $("size").onchange = show;
   $("go").onclick = () => run();
   $("to-comp").onclick = () => run("/compress");
+  $("to-stamp").onclick = () => run("/stamp");
   $("cancel").onclick = () => (cancelled = true);
   takeShared().then((fs) => fs.length && add(fs));
   show();
