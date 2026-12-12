@@ -13,9 +13,6 @@ import Seo from "../components/Seo.astro";
     <div class="app-top">
       <div class="fmeta"><strong id="fname"></strong><span class="mut" id="fsize"></span></div>
       <div class="fbtns">
-        <button id="sv-btn" class="btn sm" type="button" aria-pressed="false">Scroll view</button>
-        <button id="sel-mode" class="btn sm" type="button" aria-pressed="false">Select text</button>
-        <button id="hl-sel" class="btn sm" type="button" disabled>Highlight selection</button>
         <button id="gundo" class="btn sm" type="button" aria-label="Undo" disabled>↶ Undo</button>
         <button id="gredo" class="btn sm" type="button" aria-label="Redo" disabled>↷ Redo</button>
         <button id="reset" class="btn sm" type="button">Change</button>
@@ -123,10 +120,15 @@ import Seo from "../components/Seo.astro";
 
     <div class="stage-bar">
       <span class="mut" id="mode-hint" style="font-size:.85rem">Rotate, delete pages, or tap Thumbnails to jump.</span>
-      <div class="pg-pill">
-        <button id="prev" type="button" aria-label="Previous page">←</button>
-        <button id="pnum-btn" type="button" title="Toggle page thumbnails" style="padding:0 .5rem;font-size:.85rem">1 / 1</button>
-        <button id="next" type="button" aria-label="Next page">→</button>
+      <div class="stage-ctrls">
+        <button id="sv-btn" class="btn sm" type="button" aria-pressed="false">Scroll view</button>
+        <button id="sel-mode" class="btn sm" type="button" aria-pressed="false">Select text</button>
+        <button id="hl-sel" class="btn sm" type="button" disabled>Highlight</button>
+        <div class="pg-pill">
+          <button id="prev" type="button" aria-label="Previous page">←</button>
+          <button id="pnum-btn" type="button" title="Toggle page thumbnails" style="padding:0 .5rem;font-size:.85rem">1 / 1</button>
+          <button id="next" type="button" aria-label="Next page">→</button>
+        </div>
       </div>
     </div>
 
@@ -300,13 +302,10 @@ import Seo from "../components/Seo.astro";
     rect.style.right = c.r + "%";
   }
 
-  function drawOverlays() {
-    const svg = $("svg"), layer = $("layer");
+  function renderOverlaysInto(pNum: number, svg: Element, layer: HTMLElement, host: HTMLElement, interactive: boolean) {
     svg.textContent = ""; layer.textContent = "";
-    updateCropRect();
-
-    // Annotations
-    const items = getAnns(page);
+    const hostW = host.clientWidth || 600;
+    const items = getAnns(pNum);
     items.forEach((a, idx) => {
       if (a.kind === "highlight" || a.kind === "box") {
         const el = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -326,85 +325,128 @@ import Seo from "../components/Seo.astro";
         const box = document.createElement("div");
         box.className = "ann-item";
         box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
-        box.style.color = a.color; box.style.font = `700 ${a.size}px/1.15 system-ui,sans-serif`;
-        box.style.pointerEvents = "auto"; box.style.padding = "2px 6px";
-        box.style.border = "1px dashed currentColor"; box.style.borderRadius = "4px";
+        const pxSize = Math.max(10, (a.size / 600) * hostW);
+        box.style.color = a.color; box.style.font = `700 ${pxSize}px/1.15 system-ui,sans-serif`;
+        box.style.padding = "2px 6px";
+        if (interactive) {
+          box.style.pointerEvents = "auto";
+          box.style.border = "1px dashed currentColor"; box.style.borderRadius = "4px";
+        }
         box.textContent = a.text;
-        const del = document.createElement("button");
-        del.className = "ann-del"; del.type = "button"; del.textContent = "×";
-        del.onclick = (ev) => { ev.stopPropagation(); items.splice(idx, 1); drawOverlays(); };
-        box.append(del);
-        let sx = 0, sy = 0, ox = a.x, oy = a.y, moved = false;
-        box.onpointerdown = (ev) => {
-          if (ev.target === del) return;
-          ev.stopPropagation(); box.setPointerCapture(ev.pointerId);
-          sx = ev.clientX; sy = ev.clientY; ox = a.x; oy = a.y; moved = false;
-          box.onpointermove = (mv) => {
-            if (Math.abs(mv.clientX - sx) > 3 || Math.abs(mv.clientY - sy) > 3) moved = true;
-            const r = $("pv").getBoundingClientRect();
-            a.x = Math.max(0, Math.min(0.95, ox + (mv.clientX - sx) / r.width));
-            a.y = Math.max(0, Math.min(0.95, oy + (mv.clientY - sy) / r.height));
-            box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+        if (interactive) {
+          const del = document.createElement("button");
+          del.className = "ann-del"; del.type = "button"; del.textContent = "×";
+          del.onclick = (ev) => { ev.stopPropagation(); items.splice(idx, 1); drawOverlays(); commit(); };
+          box.append(del);
+          let sx = 0, sy = 0, ox = a.x, oy = a.y, moved = false;
+          box.onpointerdown = (ev) => {
+            if (ev.target === del) return;
+            ev.stopPropagation(); box.setPointerCapture(ev.pointerId);
+            sx = ev.clientX; sy = ev.clientY; ox = a.x; oy = a.y; moved = false;
+            box.onpointermove = (mv) => {
+              if (Math.abs(mv.clientX - sx) > 3 || Math.abs(mv.clientY - sy) > 3) moved = true;
+              const r = host.getBoundingClientRect();
+              a.x = Math.max(0, Math.min(0.95, ox + (mv.clientX - sx) / r.width));
+              a.y = Math.max(0, Math.min(0.95, oy + (mv.clientY - sy) / r.height));
+              box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+            };
+            box.onpointerup = () => {
+              box.onpointermove = null; box.onpointerup = null;
+              if (!moved) {
+                askText("Edit text", a.text).then((nv) => { if (nv !== null && nv.trim()) { a.text = nv.trim(); drawOverlays(); commit(); } });
+              } else { commit(); }
+            };
           };
-          box.onpointerup = () => {
-            box.onpointermove = null; box.onpointerup = null;
-            if (!moved) {
-              askText("Edit text", a.text).then((nv) => { if (nv !== null && nv.trim()) { a.text = nv.trim(); drawOverlays(); } });
-            }
-          };
-        };
+        }
         layer.append(box);
       }
     });
 
     // Redact boxes
-    getReds(page).forEach((rb, idx) => {
+    getReds(pNum).forEach((rb, idx) => {
       const d = document.createElement("div");
       d.className = "red-box";
       d.style.left = (rb.x * 100) + "%"; d.style.top = (rb.y * 100) + "%";
       d.style.width = (rb.w * 100) + "%"; d.style.height = (rb.h * 100) + "%";
-      d.style.background = rb.color; d.style.pointerEvents = "auto";
-      d.title = "Tap to remove redaction";
-      d.onclick = (ev) => { ev.stopPropagation(); getReds(page).splice(idx, 1); drawOverlays(); };
+      d.style.background = rb.color;
+      if (interactive) {
+        d.style.pointerEvents = "auto";
+        d.title = "Tap to remove redaction";
+        d.onclick = (ev) => { ev.stopPropagation(); getReds(pNum).splice(idx, 1); drawOverlays(); commit(); };
+      }
       layer.append(d);
     });
 
     // Signature mark
-    const sm = sigs.get(page);
+    const sigAll = ($("sig-all") as HTMLInputElement).checked;
+    const sm = sigs.get(pNum) || (sigAll ? sigs.get(page) : undefined);
     if (sm && sigDataUrl) {
       const m = document.createElement("div");
-      m.className = "mark"; m.style.pointerEvents = "auto";
+      m.className = "mark";
       m.style.left = (sm.x * 100) + "%"; m.style.top = (sm.y * 100) + "%";
       m.style.width = (sm.w * 100) + "%"; m.style.height = (sm.h * 100) + "%";
       const img = document.createElement("img"); img.src = sigDataUrl; img.alt = "Signature";
-      const h = document.createElement("div"); h.className = "mark-h";
-      m.append(img, h);
-
-      m.onpointerdown = (ev) => {
-        if (ev.target === h) return;
-        ev.stopPropagation(); m.setPointerCapture(ev.pointerId);
-        const sx = ev.clientX, sy = ev.clientY, ox = sm.x, oy = sm.y;
-        m.onpointermove = (mv) => {
-          const r = $("pv").getBoundingClientRect();
-          sm.x = Math.max(0.05, Math.min(0.95, ox + (mv.clientX - sx) / r.width));
-          sm.y = Math.max(0.05, Math.min(0.95, oy + (mv.clientY - sy) / r.height));
-          m.style.left = (sm.x * 100) + "%"; m.style.top = (sm.y * 100) + "%";
+      m.append(img);
+      if (interactive) {
+        m.style.pointerEvents = "auto";
+        const h = document.createElement("div"); h.className = "mark-h";
+        m.append(h);
+        m.onpointerdown = (ev) => {
+          if (ev.target === h) return;
+          ev.stopPropagation(); m.setPointerCapture(ev.pointerId);
+          const sx = ev.clientX, sy = ev.clientY, ox = sm.x, oy = sm.y;
+          m.onpointermove = (mv) => {
+            const r = host.getBoundingClientRect();
+            sm.x = Math.max(0.05, Math.min(0.95, ox + (mv.clientX - sx) / r.width));
+            sm.y = Math.max(0.05, Math.min(0.95, oy + (mv.clientY - sy) / r.height));
+            m.style.left = (sm.x * 100) + "%"; m.style.top = (sm.y * 100) + "%";
+          };
+          m.onpointerup = () => { m.onpointermove = null; m.onpointerup = null; commit(); };
         };
-        m.onpointerup = () => { m.onpointermove = null; m.onpointerup = null; };
-      };
-      h.onpointerdown = (ev) => {
-        ev.stopPropagation(); h.setPointerCapture(ev.pointerId);
-        const sx = ev.clientX, ow = sm.w;
-        h.onpointermove = (mv) => {
-          const r = $("pv").getBoundingClientRect();
-          sm.w = Math.max(0.08, Math.min(0.8, ow + ((mv.clientX - sx) * 2) / r.width));
-          sm.h = sm.w / sigAspect;
-          m.style.width = (sm.w * 100) + "%"; m.style.height = (sm.h * 100) + "%";
+        h.onpointerdown = (ev) => {
+          ev.stopPropagation(); h.setPointerCapture(ev.pointerId);
+          const sx = ev.clientX, ow = sm.w;
+          h.onpointermove = (mv) => {
+            const r = host.getBoundingClientRect();
+            sm.w = Math.max(0.08, Math.min(0.8, ow + ((mv.clientX - sx) * 2) / r.width));
+            sm.h = sm.w / sigAspect;
+            m.style.width = (sm.w * 100) + "%"; m.style.height = (sm.h * 100) + "%";
+          };
+          h.onpointerup = () => { h.onpointermove = null; h.onpointerup = null; commit(); };
         };
-        h.onpointerup = () => { h.onpointermove = null; h.onpointerup = null; };
-      };
+      }
       layer.append(m);
     }
+
+    // Live Stamp preview (watermark + page numbers)
+    const wmText = ($("wm-txt") as HTMLInputElement).value.trim();
+    if (wmText) {
+      const wm = document.createElement("div");
+      wm.className = "sv-wm"; wm.dir = "auto"; wm.style.opacity = String(wmOpacity); wm.textContent = wmText;
+      layer.append(wm);
+    }
+    if (($("pg-nums") as HTMLInputElement).checked && !deleted.has(pNum)) {
+      const keepIdx = Array.from({ length: pNum }, (_, i) => i + 1).filter((k) => !deleted.has(k)).length;
+      const keepTot = Array.from({ length: numPages }, (_, i) => i + 1).filter((k) => !deleted.has(k)).length;
+      const pn = document.createElement("div");
+      pn.className = "sv-pnum"; pn.textContent = `${keepIdx} / ${Math.max(1, keepTot)}`;
+      layer.append(pn);
+    }
+  }
+
+  function svRefreshOverlays() {
+    if (!svOn) return;
+    sv.querySelectorAll<HTMLElement>(".svp[data-r='1']").forEach((el) => {
+      const n = +el.dataset.n!;
+      el.classList.toggle("del", deleted.has(n));
+      renderOverlaysInto(n, el.querySelector(".draw-svg")!, el.querySelector(".sv-layer") as HTMLElement, el, false);
+    });
+  }
+
+  function drawOverlays() {
+    updateCropRect();
+    renderOverlaysInto(page, $("svg"), $("layer"), $("pv"), true);
+    svRefreshOverlays();
   }
 
   // Crop touch handles (8 handles + drag box)
@@ -446,11 +488,19 @@ import Seo from "../components/Seo.astro";
 
   // Tab switching
   const pv = $("pv");
+  function setSelMode(on: boolean) {
+    pv.classList.toggle("sel", on);
+    $("sel-mode").setAttribute("aria-pressed", String(on));
+  }
   document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => {
     b.onclick = () => {
       tab = b.dataset.tab as any;
       document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
       document.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));
+      if (tab !== "pages") setSelMode(false);
+      if (svOn && (tab === "annotate" || tab === "sign" || tab === "crop" || tab === "redact")) {
+        svOff(); zoomLvl = 1; $("pv").style.width = ""; $("pv").classList.remove("zoom"); $("zoom").textContent = "2× Zoom"; renderPage();
+      }
       pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text"));
       const hints: Record<string, string> = {
         pages: "Rotate, delete pages, or tap Thumbnails to jump.",
@@ -466,9 +516,19 @@ import Seo from "../components/Seo.astro";
   });
 
   // Pages controls
-  $("rot-l").onclick = () => { rotDelta.set(page, ((rotDelta.get(page) || 0) - 90) % 360); renderPage(); };
-  $("rot-r").onclick = () => { rotDelta.set(page, ((rotDelta.get(page) || 0) + 90) % 360); renderPage(); };
-  $("del-pg").onclick = () => { if (deleted.has(page)) deleted.delete(page); else deleted.add(page); renderPage(); };
+  const refreshPageOrSv = async () => {
+    if (svOn) {
+      const el = sv.querySelector<HTMLElement>(`.svp[data-n="${page}"]`);
+      if (el) { el.classList.toggle("del", deleted.has(page)); svRelease(el); await svRender(el); }
+      svRefreshOverlays();
+      $("del-pg").textContent = deleted.has(page) ? "Restore page" : "Delete page";
+    } else {
+      await renderPage();
+    }
+  };
+  $("rot-l").onclick = () => { rotDelta.set(page, ((rotDelta.get(page) || 0) - 90) % 360); refreshPageOrSv(); };
+  $("rot-r").onclick = () => { rotDelta.set(page, ((rotDelta.get(page) || 0) + 90) % 360); refreshPageOrSv(); };
+  $("del-pg").onclick = () => { if (deleted.has(page)) deleted.delete(page); else deleted.add(page); refreshPageOrSv(); };
   const toggleThumbs = async () => {
     const st = $("thumbs");
     st.hidden = !st.hidden;
@@ -481,6 +541,7 @@ import Seo from "../components/Seo.astro";
   document.querySelectorAll<HTMLButtonElement>("[data-amode]").forEach((b) => {
     b.onclick = () => {
       amode = b.dataset.amode as any;
+      setSelMode(false);
       document.querySelectorAll<HTMLButtonElement>("[data-amode]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text"));
     };
@@ -501,8 +562,12 @@ import Seo from "../components/Seo.astro";
     b.onclick = () => {
       wmOpacity = +b.dataset.op!;
       document.querySelectorAll<HTMLButtonElement>("#wm-op-pills button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      drawOverlays();
     };
   });
+  $("wm-txt").addEventListener("input", drawOverlays);
+  $("pg-nums").addEventListener("change", drawOverlays);
+  $("sig-all").addEventListener("change", drawOverlays);
   $("aundo").onclick = () => { getAnns(page).pop(); drawOverlays(); };
   $("aclr").onclick = () => { anns.set(page, []); drawOverlays(); };
   $("red-clr").onclick = () => { redacts.set(page, []); drawOverlays(); };
@@ -592,6 +657,7 @@ import Seo from "../components/Seo.astro";
   $("pad-ok").onclick = () => {
     setSig(pad.toDataURL("image/png"), pad.width / Math.max(1, pad.height));
     sigDlg.close();
+    commit();
   };
 
   $("sig-up-btn").onclick = () => $("sig-file").click();
@@ -609,13 +675,15 @@ import Seo from "../components/Seo.astro";
 
   $("sig-type-btn").onclick = () => {
     const txt = ($("sig-type") as HTMLInputElement).value.trim() || "Signature";
-    const c = document.createElement("canvas"); c.width = 600; c.height = 180;
-    const x = c.getContext("2d")!;
-    x.fillStyle = "#111827";
-    x.font = "italic 600 84px Georgia, serif";
-    x.textBaseline = "middle";
-    x.fillText(txt, 24, 96, 552);
-    setSig(c.toDataURL("image/png"), 600 / 180);
+    const c = document.createElement("canvas"), x = c.getContext("2d")!;
+    const font = 'italic 600 84px Georgia, "Noto Nastaliq Urdu", serif';
+    x.font = font;
+    const tw = Math.min(560, Math.max(120, Math.ceil(x.measureText(txt).width)));
+    c.width = tw + 48; c.height = 160;
+    x.fillStyle = "#111827"; x.font = font; x.textBaseline = "middle"; x.textAlign = "center";
+    x.fillText(txt, c.width / 2, c.height / 2, tw);
+    setSig(c.toDataURL("image/png"), c.width / c.height);
+    commit();
   };
 
   $("sig-place").onclick = () => {
@@ -694,56 +762,93 @@ import Seo from "../components/Seo.astro";
           if (rot) outPg.setRotation(degrees((outPg.getRotation().angle + rot + 360) % 360));
         }
 
-        const { width, height } = outPg.getSize();
-
-        const cr = cropAll ? getCrop(page) : getCrop(pNum);
-        if (cr.t || cr.b || cr.l || cr.r) {
-          const x = (cr.l / 100) * width;
-          const y = (cr.b / 100) * height;
-          const w = Math.max(20, width * (1 - (cr.l + cr.r) / 100));
-          const h = Math.max(20, height * (1 - (cr.t + cr.b) / 100));
-          outPg.setCropBox(x, y, w, h);
-        }
+        const pgRot = reds.length > 0 ? 0 : ((outPg.getRotation().angle % 360) + 360) % 360;
+        const box = reds.length > 0 ? { x: 0, y: 0, ...outPg.getSize() } : outPg.getCropBox();
+        const visW = pgRot === 90 || pgRot === 270 ? box.height : box.width;
+        const visH = pgRot === 90 || pgRot === 270 ? box.width : box.height;
+        const visToPdf = (vx: number, vy: number) => {
+          if (pgRot === 90) return { x: box.x + vy, y: box.y + box.height - vx };
+          if (pgRot === 180) return { x: box.x + box.width - vx, y: box.y + box.height - vy };
+          if (pgRot === 270) return { x: box.x + box.width - vy, y: box.y + vx };
+          return { x: box.x + vx, y: box.y + vy };
+        };
 
         for (const a of getAnns(pNum)) {
           const col = hexRgb(a.color);
-          if (a.kind === "highlight") {
-            outPg.drawRectangle({ x: a.x * width, y: height - (a.y + a.h) * height, width: a.w * width, height: a.h * height, color: col, opacity: 0.35 });
-          } else if (a.kind === "box") {
-            outPg.drawRectangle({ x: a.x * width, y: height - (a.y + a.h) * height, width: a.w * width, height: a.h * height, borderColor: col, borderWidth: 2 });
+          if (a.kind === "highlight" || a.kind === "box") {
+            const p1 = visToPdf(a.x * visW, (1 - a.y) * visH);
+            const p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
+            const rx = Math.min(p1.x, p2.x), ry = Math.min(p1.y, p2.y);
+            const rw = Math.abs(p2.x - p1.x), rh = Math.abs(p2.y - p1.y);
+            if (a.kind === "highlight") outPg.drawRectangle({ x: rx, y: ry, width: rw, height: rh, color: col, opacity: 0.35 });
+            else outPg.drawRectangle({ x: rx, y: ry, width: rw, height: rh, borderColor: col, borderWidth: 2 });
           } else if (a.kind === "pen" && a.pts.length > 1) {
             const th = Math.max(1.5, a.size * 0.16);
             for (let j = 1; j < a.pts.length; j++) {
-              outPg.drawLine({ start: { x: a.pts[j - 1][0] * width, y: (1 - a.pts[j - 1][1]) * height }, end: { x: a.pts[j][0] * width, y: (1 - a.pts[j][1]) * height }, thickness: th, color: col });
+              const sPt = visToPdf(a.pts[j - 1][0] * visW, (1 - a.pts[j - 1][1]) * visH);
+              const ePt = visToPdf(a.pts[j][0] * visW, (1 - a.pts[j][1]) * visH);
+              outPg.drawLine({ start: sPt, end: ePt, thickness: th, color: col });
             }
           } else if (a.kind === "text") {
-            const fsz = Math.max(9, (a.size / 600) * width);
-            if (needsImg(a.text)) { const t = await textPng(a.text, fsz, a.color); const im = await outDoc.embedPng(t.bytes); outPg.drawImage(im, { x: a.x * width, y: height - a.y * height - t.h * t.k * 0.85, width: t.w * t.k, height: t.h * t.k }); } else try { outPg.drawText(a.text, { x: a.x * width, y: height - a.y * height - fsz, size: fsz, font, color: col }); } catch {}
+            const fsz = Math.max(9, (a.size / 600) * visW);
+            if (needsImg(a.text)) {
+              const t = await textPng(a.text, fsz, a.color), im = await outDoc.embedPng(t.bytes);
+              const iw = t.w * t.k, ih = t.h * t.k;
+              const pt = visToPdf(a.x * visW, (1 - a.y) * visH - ih * 0.85);
+              outPg.drawImage(im, { x: pt.x, y: pt.y, width: iw, height: ih, rotate: degrees(pgRot) });
+            } else {
+              const pt = visToPdf(a.x * visW, (1 - a.y) * visH - fsz);
+              try { outPg.drawText(a.text, { x: pt.x, y: pt.y, size: fsz, font, color: col, rotate: degrees(pgRot) }); } catch {}
+            }
           }
         }
 
         const sm = sigs.get(pNum) || (sigAll ? globalSig : undefined);
         if (sm && sigImg) {
-          const sw = sm.w * width, sh = sm.h * height;
-          outPg.drawImage(sigImg, { x: sm.x * width - sw / 2, y: height - sm.y * height - sh / 2, width: sw, height: sh });
+          const sw = sm.w * visW, sh = sm.h * visH;
+          let cx = box.x + sm.x * box.width, cy = box.y + (1 - sm.y) * box.height, ox = -sw / 2, oy = -sh / 2;
+          if (pgRot === 90) { cx = box.x + sm.y * box.width; cy = box.y + sm.x * box.height; ox = sh / 2; oy = -sw / 2; }
+          else if (pgRot === 180) { cx = box.x + (1 - sm.x) * box.width; cy = box.y + sm.y * box.height; ox = sw / 2; oy = sh / 2; }
+          else if (pgRot === 270) { cx = box.x + (1 - sm.y) * box.width; cy = box.y + (1 - sm.x) * box.height; ox = -sh / 2; oy = sw / 2; }
+          outPg.drawImage(sigImg, { x: cx + ox, y: cy + oy, width: sw, height: sh, rotate: degrees(pgRot) });
         }
 
         if (wmText) {
-          const wsz = Math.max(24, width * 0.08);
+          const wsz = Math.max(24, visW * 0.08);
+          const totalAng = 35 + pgRot, rad = (totalAng * Math.PI) / 180, c = Math.cos(rad), sn = Math.sin(rad);
+          const center = visToPdf(visW * 0.5, visH * 0.5);
           if (needsImg(wmText)) {
             try {
               const t = await textPng(wmText, wsz, "#8c1a1a"), im = await outDoc.embedPng(t.bytes);
-              outPg.drawImage(im, { x: width * 0.18, y: height * 0.42, width: t.w * t.k, height: t.h * t.k, opacity: wmOpacity, rotate: degrees(35) });
+              const iw = t.w * t.k, ih = t.h * t.k;
+              outPg.drawImage(im, { x: center.x - (iw / 2) * c + (ih / 2) * sn, y: center.y - (iw / 2) * sn - (ih / 2) * c, width: iw, height: ih, opacity: wmOpacity, rotate: degrees(totalAng) });
             } catch {}
           } else {
             try {
-              outPg.drawText(wmText, { x: width * 0.18, y: height * 0.42, size: wsz, font, color: rgb(0.55, 0.1, 0.1), opacity: wmOpacity, rotate: degrees(35) });
+              const tw = font.widthOfTextAtSize(wmText, wsz);
+              outPg.drawText(wmText, { x: center.x - (tw / 2) * c + 0.35 * wsz * sn, y: center.y - (tw / 2) * sn - 0.35 * wsz * c, size: wsz, font, color: rgb(0.55, 0.1, 0.1), opacity: wmOpacity, rotate: degrees(totalAng) });
             } catch {}
           }
         }
         if (addNums) {
           const label = `${i + 1} / ${keepPages.length}`;
-          outPg.drawText(label, { x: width / 2 - label.length * 3, y: 18, size: 10, font, color: rgb(0.25, 0.25, 0.25) });
+          const tw = font.widthOfTextAtSize(label, 10);
+          const pt = visToPdf((visW - tw) / 2, 18);
+          outPg.drawText(label, { x: pt.x, y: pt.y, size: 10, font, color: rgb(0.25, 0.25, 0.25), rotate: degrees(pgRot) });
+        }
+
+        const cr = cropAll ? getCrop(page) : getCrop(pNum);
+        if (cr.t || cr.b || cr.l || cr.r) {
+          let cl = cr.l / 100, crr = cr.r / 100, ct = cr.t / 100, cb = cr.b / 100;
+          if (pgRot === 90) { const [ol, or, ot, ob] = [cl, crr, ct, cb]; cl = ob; crr = ot; ct = ol; cb = or; }
+          else if (pgRot === 180) { const [ol, or, ot, ob] = [cl, crr, ct, cb]; cl = or; crr = ol; ct = ob; cb = ot; }
+          else if (pgRot === 270) { const [ol, or, ot, ob] = [cl, crr, ct, cb]; cl = ot; crr = ob; ct = or; cb = ol; }
+          const nx = box.x + box.width * cl;
+          const ny = box.y + box.height * cb;
+          const nw = Math.max(20, box.width * (1 - cl - crr));
+          const nh = Math.max(20, box.height * (1 - ct - cb));
+          outPg.setCropBox(nx, ny, nw, nh);
+          outPg.setMediaBox(nx, ny, nw, nh);
         }
 
         bar.value = (i + 1) / keepPages.length;
@@ -781,12 +886,16 @@ import Seo from "../components/Seo.astro";
     c: [...crops].filter(([, v]) => v.t || v.b || v.l || v.r).sort((a, b) => a[0] - b[0]),
     a: [...anns].filter(([, v]) => v.length).sort((a, b) => a[0] - b[0]), x: [...redacts].filter(([, v]) => v.length).sort((a, b) => a[0] - b[0]),
     s: [...sigs].sort((a, b) => a[0] - b[0]),
+    w: ($("wm-txt") as HTMLInputElement).value, wo: wmOpacity, pn: ($("pg-nums") as HTMLInputElement).checked,
   });
   function restoreSnap(j: string) {
     const o = JSON.parse(j);
     rotDelta.clear(); deleted.clear(); crops.clear(); anns.clear(); redacts.clear(); sigs.clear();
     o.r.forEach(([k, v]: any) => rotDelta.set(k, v)); o.d.forEach((k: number) => deleted.add(k)); o.c.forEach(([k, v]: any) => crops.set(k, v));
     o.a.forEach(([k, v]: any) => anns.set(k, v)); o.x.forEach(([k, v]: any) => redacts.set(k, v)); o.s.forEach(([k, v]: any) => sigs.set(k, v));
+    if (typeof o.w === "string") ($("wm-txt") as HTMLInputElement).value = o.w;
+    if (typeof o.wo === "number") { wmOpacity = o.wo; document.querySelectorAll<HTMLButtonElement>("#wm-op-pills button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.op! === wmOpacity))); }
+    if (typeof o.pn === "boolean") ($("pg-nums") as HTMLInputElement).checked = o.pn;
   }
   let hist: string[] = [], hi = -1, savedHi = -1, saveT: any, fileStored = true, curName = "document.pdf";
   const stateRec = (s: string) => ({ snap: s, sig: sigDataUrl, aspect: sigAspect });
@@ -804,7 +913,10 @@ import Seo from "../components/Seo.astro";
   }
   function jump(d: number) {
     const t = hi + d; if (t < 0 || t >= hist.length) return;
-    hi = t; restoreSnap(hist[hi]); updHist(); renderPage(); saveSession("studio-state", stateRec(hist[hi]));
+    hi = t; restoreSnap(hist[hi]); updHist();
+    if (svOn) svBuild().then(() => sv.querySelector(`.svp[data-n="${page}"]`)?.scrollIntoView({ block: "start" }));
+    else renderPage();
+    saveSession("studio-state", stateRec(hist[hi]));
   }
   $("gundo").onclick = () => jump(-1); $("gredo").onclick = () => jump(1); $("aundo").onclick = () => jump(-1);
   ["pointerup", "click", "change", "input"].forEach((ev) => $("tool").addEventListener(ev, () => setTimeout(commit, 0)));
@@ -861,14 +973,19 @@ import Seo from "../components/Seo.astro";
   });
 
   const pvEl = $("pv"), tlEl = $("tl");
-  let keep: { x: number; y: number; w: number; h: number }[] = [];
+  let keep: { x: number; y: number; w: number; h: number }[] = [], keepPage = 1;
   tlEl.addEventListener("pointerdown", (e) => e.stopPropagation());
   $("sel-mode").onclick = () => { const on = pvEl.classList.toggle("sel"); $("sel-mode").setAttribute("aria-pressed", String(on)); };
   addEventListener("zx-page", () => { keep = []; ($("hl-sel") as HTMLButtonElement).disabled = true; });
   document.addEventListener("selectionchange", () => {
     const s = getSelection();
-    if (!s || !s.rangeCount || s.isCollapsed || !tlEl.contains(s.anchorNode)) return;
-    const b = pvEl.getBoundingClientRect(), out: any[] = [];
+    if (!s || !s.rangeCount || s.isCollapsed) return;
+    const anchorEl = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
+    const svp = svOn ? anchorEl?.closest<HTMLElement>(".svp") : null;
+    if (!svp && !tlEl.contains(s.anchorNode)) return;
+    const host = svp || pvEl;
+    keepPage = svp ? +svp.dataset.n! : page;
+    const b = host.getBoundingClientRect(), out: any[] = [];
     const rs = [...s.getRangeAt(0).getClientRects()].filter((r) => r.width > 2 && r.height > 2 && r.height < b.height * 0.2).sort((a, c) => a.top - c.top || a.left - c.left);
     for (const r of rs) {
       const l = out[out.length - 1];
@@ -880,8 +997,8 @@ import Seo from "../components/Seo.astro";
   });
   $("hl-sel").onclick = () => {
     if (!keep.length) return;
-    keep.forEach((r) => getAnns(page).push({ kind: "highlight", ...r, color: "#facc15" } as any));
-    keep = []; ($("hl-sel") as HTMLButtonElement).disabled = true; getSelection()?.removeAllRanges(); drawOverlays();
+    keep.forEach((r) => getAnns(keepPage).push({ kind: "highlight", ...r, color: "#facc15" } as any));
+    keep = []; ($("hl-sel") as HTMLButtonElement).disabled = true; getSelection()?.removeAllRanges(); drawOverlays(); commit();
   };
 
   // ---- scroll past the top/bottom edge to change page ----
@@ -922,6 +1039,7 @@ import Seo from "../components/Seo.astro";
       await new (pdfjs as any).TextLayer({ textContentSource: pg.streamTextContent(), container: tl, viewport: pg.getViewport({ scale: css, rotation: rot }) }).render();
     } catch {}
     pg.cleanup(); el.dataset.r = "1";
+    renderOverlaysInto(n, el.querySelector(".draw-svg")!, el.querySelector(".sv-layer") as HTMLElement, el, false);
     if (svTok.get(n) !== tok || el.dataset.vis !== "1") svRelease(el);
   }
   function svRelease(el: HTMLElement) {
@@ -935,7 +1053,7 @@ import Seo from "../components/Seo.astro";
     const frag = document.createDocumentFragment();
     for (let i = 1; i <= numPages; i++) {
       const d = document.createElement("div"); d.className = "svp" + (deleted.has(i) ? " del" : ""); d.dataset.n = String(i); d.style.aspectRatio = `${v.width} / ${v.height}`;
-      d.innerHTML = '<canvas></canvas><div class="textLayer"></div><span class="svn"></span>'; (d.querySelector(".svn") as HTMLElement).textContent = String(i);
+      d.innerHTML = '<canvas></canvas><div class="textLayer"></div><svg class="draw-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg><div class="sv-layer" style="position:absolute;inset:0;pointer-events:none"></div><span class="svn"></span>'; (d.querySelector(".svn") as HTMLElement).textContent = String(i);
       frag.append(d);
     }
     sv.append(frag);

@@ -98,7 +98,7 @@ import Seo from "../components/Seo.astro";
   <Seo h="Fill PDF forms & annotate privately" p="Complete government or university PDF forms, highlight key lines, sketch notes, and save a clean PDF without uploading your document." steps={["Open your PDF.","Tap Text, Highlight, Pen, Box, or Forms in the top icon bar.","Tap Save PDF at the top right."]} faq={[["Does it work on non-fillable PDFs?","Yes. Use the Text tool to type onto any flat PDF form, and Highlight, Pen, or Box to mark up pages."],["Can I lock form fields after filling?","Yes. Open Forms and check Flatten form fields before saving."]]} />
 </main>
 <script>
-  import { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, StandardFonts, rgb } from "pdf-lib";
+  import { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, StandardFonts, degrees, rgb } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
   import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, askText, textPng, needsImg } from "../scripts/util";
 
@@ -243,7 +243,7 @@ import Seo from "../components/Seo.astro";
         const box = document.createElement("div");
         box.className = "ann-item";
         box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
-        box.style.color = a.color; box.style.font = `700 ${a.size}px/1.15 system-ui,sans-serif`;
+        box.style.color = a.color; const pxSize = Math.max(10, (a.size / 600) * ($("pv").clientWidth || 600)); box.style.font = `700 ${pxSize}px/1.15 system-ui,sans-serif`;
         box.style.pointerEvents = "auto"; box.style.padding = "2px 6px";
         box.style.border = "1px dashed currentColor"; box.style.borderRadius = "4px";
         box.textContent = a.text;
@@ -390,22 +390,43 @@ import Seo from "../components/Seo.astro";
       for (const [pNum, items] of anns.entries()) {
         const pg = pdfPages[pNum - 1];
         if (!pg || !items.length) continue;
-        const { width, height } = pg.getSize();
+        const pgRot = ((pg.getRotation().angle % 360) + 360) % 360;
+        const box = pg.getCropBox();
+        const visW = pgRot === 90 || pgRot === 270 ? box.height : box.width;
+        const visH = pgRot === 90 || pgRot === 270 ? box.width : box.height;
+        const visToPdf = (vx: number, vy: number) => {
+          if (pgRot === 90) return { x: box.x + vy, y: box.y + box.height - vx };
+          if (pgRot === 180) return { x: box.x + box.width - vx, y: box.y + box.height - vy };
+          if (pgRot === 270) return { x: box.x + box.width - vy, y: box.y + vx };
+          return { x: box.x + vx, y: box.y + vy };
+        };
         for (const a of items) {
           const c = hexRgb(a.color);
-          if (a.kind === "highlight") {
-            pg.drawRectangle({ x: a.x * width, y: height - (a.y + a.h) * height, width: a.w * width, height: a.h * height, color: c, opacity: 0.35 });
-          } else if (a.kind === "box") {
-            pg.drawRectangle({ x: a.x * width, y: height - (a.y + a.h) * height, width: a.w * width, height: a.h * height, borderColor: c, borderWidth: 2 });
+          if (a.kind === "highlight" || a.kind === "box") {
+            const p1 = visToPdf(a.x * visW, (1 - a.y) * visH);
+            const p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
+            const rx = Math.min(p1.x, p2.x), ry = Math.min(p1.y, p2.y);
+            const rw = Math.abs(p2.x - p1.x), rh = Math.abs(p2.y - p1.y);
+            if (a.kind === "highlight") pg.drawRectangle({ x: rx, y: ry, width: rw, height: rh, color: c, opacity: 0.35 });
+            else pg.drawRectangle({ x: rx, y: ry, width: rw, height: rh, borderColor: c, borderWidth: 2 });
           } else if (a.kind === "pen" && a.pts.length > 1) {
             const th = Math.max(1.5, a.size * 0.16);
             for (let i = 1; i < a.pts.length; i++) {
-              const [x1, y1] = a.pts[i - 1], [x2, y2] = a.pts[i];
-              pg.drawLine({ start: { x: x1 * width, y: (1 - y1) * height }, end: { x: x2 * width, y: (1 - y2) * height }, thickness: th, color: c });
+              const sPt = visToPdf(a.pts[i - 1][0] * visW, (1 - a.pts[i - 1][1]) * visH);
+              const ePt = visToPdf(a.pts[i][0] * visW, (1 - a.pts[i][1]) * visH);
+              pg.drawLine({ start: sPt, end: ePt, thickness: th, color: c });
             }
           } else if (a.kind === "text") {
-            const fsz = Math.max(9, (a.size / 600) * width);
-            if (needsImg(a.text)) { const t = await textPng(a.text, fsz, a.color); const im = await doc.embedPng(t.bytes); pg.drawImage(im, { x: a.x * width, y: height - a.y * height - t.h * t.k * 0.85, width: t.w * t.k, height: t.h * t.k }); } else try { pg.drawText(a.text, { x: a.x * width, y: height - a.y * height - fsz, size: fsz, font, color: c }); } catch {}
+            const fsz = Math.max(9, (a.size / 600) * visW);
+            if (needsImg(a.text)) {
+              const t = await textPng(a.text, fsz, a.color), im = await doc.embedPng(t.bytes);
+              const iw = t.w * t.k, ih = t.h * t.k;
+              const pt = visToPdf(a.x * visW, (1 - a.y) * visH - ih * 0.85);
+              pg.drawImage(im, { x: pt.x, y: pt.y, width: iw, height: ih, rotate: degrees(pgRot) });
+            } else {
+              const pt = visToPdf(a.x * visW, (1 - a.y) * visH - fsz);
+              try { pg.drawText(a.text, { x: pt.x, y: pt.y, size: fsz, font, color: c, rotate: degrees(pgRot) }); } catch {}
+            }
           }
         }
       }

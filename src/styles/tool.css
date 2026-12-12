@@ -1,5 +1,5 @@
 main.tool{width:100%;max-width:48rem;margin-inline:auto;padding:.5rem max(1rem,env(safe-area-inset-left),env(safe-area-inset-right)) 2rem}
-main.tool:has(.ws),main.tool:has(.app-shell){max-width:72rem}
+main.tool:has(.ws),main.tool:has(.app-shell:not([hidden])){max-width:72rem}
 .hd{margin:.5rem 0 1.5rem}
 .hd h1{font:600 clamp(2.25rem,9vw,3.5rem)/1 var(--serif);letter-spacing:-.035em}
 .lede{color:var(--mut);max-width:34rem;margin:.75rem 0 1rem}
@@ -140,7 +140,11 @@ input[type=password]{min-height:46px;width:100%;max-width:22rem;padding:0 .85rem
 .sub-dock{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;padding:.5rem .7rem;background:var(--ink2);border:1px solid var(--line);border-radius:var(--r1);min-height:3.1rem}
 .sub-dock .sep{width:1px;height:1.4rem;background:var(--line2);margin-inline:.1rem}
 .pill-in{min-height:36px!important;padding:0 .65rem!important;font-size:1rem!important;max-width:11rem!important}
-.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.25rem .15rem}
+.stage-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.25rem .15rem}
+.stage-ctrls{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
+.stage-ctrls .btn.sm[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.sv-wm{position:absolute;left:50%;top:50%;translate:-50% -50%;rotate:-35deg;font:700 clamp(1.2rem,5vw,3rem)/1.1 var(--ui);color:rgb(140 26 26);pointer-events:none;white-space:nowrap;user-select:none}
+.sv-pnum{position:absolute;left:50%;bottom:2.2%;translate:-50% 0;font:600 .7rem/1 var(--ui);color:rgb(64 64 64);pointer-events:none;user-select:none}
 .pg-pill{display:inline-flex;align-items:center;gap:.25rem;background:var(--ink2);border:1px solid var(--line2);border-radius:999px;padding:.15rem .35rem}
 .pg-pill button{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--tx);font:700 .9rem var(--ui);cursor:pointer;border-radius:999px}
 .pg-pill button:disabled{opacity:.3;cursor:not-allowed}
@@ -166,6 +170,7 @@ input[type=text],input[type=number],input[type=password],select,textarea{border-
 #sv[hidden]{display:none}
 .svp{position:relative;width:calc(min(100%,46rem)*var(--z));margin:0 auto 12px;background:#fff;box-shadow:0 1px 6px rgb(0 0 0/.25)}
 .svp canvas{width:100%;height:100%;display:block}.svp.del{opacity:.35}
+.svp .draw-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .svp .svn{position:absolute;top:4px;right:6px;font:600 12px/1.6 var(--ui);color:#444;background:rgb(255 255 255/.8);padding:0 8px;border-radius:6px;pointer-events:none}
 .svp .textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;transform-origin:0 0;user-select:text;-webkit-user-select:text}
 .svp .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}

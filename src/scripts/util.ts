@@ -73,7 +73,7 @@ async function pdfThumb(f: File): Promise<string | null> {
   if (thumbCache.has(f)) return thumbCache.get(f)!;
   try {
     const { openPdf } = await import("./pdfjs");
-    const d = await openPdf(await f.arrayBuffer()).promise, p = await d.getPage(1);
+    const d = await openPdf(await f.arrayBuffer()), p = await d.getPage(1);
     const vp = p.getViewport({ scale: 96 / p.getViewport({ scale: 1 }).width });
     const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
     await p.render({ canvasContext: c.getContext("2d")!, viewport: vp } as any).promise;

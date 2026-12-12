@@ -131,11 +131,11 @@ import { more } from "../data/tools";
     .hero{overflow-x:clip;height:122vh;height:122svh}.copy{min-width:0}
     .stick{position:sticky;top:0;height:calc(100svh - 3.5rem);display:grid;grid-template-rows:auto minmax(0,1fr);align-content:stretch;gap:1rem;padding-block:.75rem 1.25rem}
     h1{font:600 clamp(2.1rem,8.5vw,5.8rem)/.98 var(--serif);letter-spacing:-.035em}
-    mark{display:inline;background-color:transparent;background-image:linear-gradient(var(--acc),var(--acc));background-repeat:no-repeat;background-position:left center;background-size:0% 100%;box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:5px;padding:.02em .14em;color:var(--tx);animation:swipe .7s .3s var(--ease) forwards}
+    mark{display:inline;background-color:var(--acc);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:5px;padding:.02em .14em;color:var(--acc-ink)}
     @keyframes swipe{0%{background-size:0% 100%;color:var(--tx)}45%{color:var(--tx)}100%{background-size:100% 100%;color:var(--acc-ink)}}
     @keyframes rise{from{opacity:0;transform:translateY(16px)}}
-    .sub{color:var(--mut);font-size:clamp(1rem,2.5vw,1.25rem);max-width:30rem;margin:.65rem 0 1rem;animation:rise .9s .15s var(--ease) both}
-    .ctas{display:flex;flex-wrap:wrap;gap:.65rem;margin:0;animation:rise .9s .3s var(--ease) both}
+    .sub{color:var(--mut);font-size:clamp(1rem,2.5vw,1.25rem);max-width:30rem;margin:.65rem 0 1rem}
+    .ctas{display:flex;flex-wrap:wrap;gap:.65rem;margin:0}
     .btn.lg{min-height:46px;padding-inline:1.25rem}
     .art{min-height:14rem;height:100%;max-height:48svh;align-self:center;display:grid;place-items:center}.art svg{width:100%;height:100%;max-height:100%}
     .pg{fill:var(--paper)}.sh{fill:rgb(0 0 0/.45)}.ink{fill:var(--paper-ink)}.fig{fill:#f3dada}
