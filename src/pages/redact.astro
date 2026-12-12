@@ -242,7 +242,7 @@ import Seo from "../components/Seo.astro";
         }
         await yieldUI();
       }
-      $("status").textContent = "Saving...";
+      $("status").textContent = "Saving…";
       const resBytes = await out.save();
       const outName = base + "_redacted.pdf";
       if (next) return await handOff(resBytes as BlobPart, outName, "application/pdf", next);

@@ -17,17 +17,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
   <meta name="robots" content={indexable ? "index,follow" : "noindex"} />
   {site && <link rel="canonical" href={site + path} />}
   <meta id="meta-tc" name="theme-color" content="#0D090F" />
-  <script is:inline>
-    try {
-      var t = localStorage.getItem("zehnix-pdf-theme");
-      if (t === "light" || t === "dark") {
-        document.documentElement.dataset.theme = t;
-        document.getElementById("meta-tc").content = t === "light" ? "#FFF5F5" : "#0D090F";
-      } else if (matchMedia("(prefers-color-scheme:light)").matches) {
-        document.getElementById("meta-tc").content = "#FFF5F5";
-      }
-    } catch (e) {}
-  </script>
+  <script src="/theme.js" is:inline></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -50,12 +40,12 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     @media (prefers-color-scheme:light){
       :root:not([data-theme="dark"]){
         --ink:#FFF5F5;--ink2:#F9EBEB;--ink3:#F2DCDC;--line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
-        --tx:#140B1A;--mut:#5A4A63;--dim:#74627E;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C
+        --tx:#140B1A;--mut:#5A4A63;--dim:#66546F;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C
       }
     }
     html[data-theme="light"]{
       --ink:#FFF5F5;--ink2:#F9EBEB;--ink3:#F2DCDC;--line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
-      --tx:#140B1A;--mut:#5A4A63;--dim:#74627E;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C;
+      --tx:#140B1A;--mut:#5A4A63;--dim:#66546F;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C;
       color-scheme:light
     }
     html[data-theme="dark"]{color-scheme:dark}
@@ -85,7 +75,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .btn:active{transform:scale(.97)}
     .btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
     .btn.pri:focus-visible{outline-color:var(--tx)}
-    .btn.sm{min-height:38px;padding:0 .6rem;font-size:.8125rem}
+    .btn.sm{min-height:44px;padding:0 .6rem;font-size:.8125rem}
     @media (min-width:38rem){.btn.sm{min-height:44px;padding:0 .9rem;font-size:.9375rem}}
     .btn:disabled{opacity:.45;cursor:not-allowed}
     @media (hover:hover) and (pointer:fine){.btn:hover:not(:disabled){border-color:var(--tx)}.btn.pri:hover:not(:disabled){background:var(--acc-hi)}}
@@ -95,7 +85,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .logo img{height:32px;width:auto;max-width:45vw;object-fit:contain}
     @media (min-width:38rem){.top{min-height:4.25rem;gap:.75rem}.logo img{height:40px;max-width:none}}
     .top-r{display:flex;gap:.25rem;align-items:center;flex-wrap:nowrap;justify-content:flex-end;min-width:0;flex:0 0 auto}
-    .hlink{text-decoration:none;font-weight:600;min-height:38px;display:inline-flex;align-items:center;gap:.25rem;padding-inline:.3rem;font-size:.8125rem;color:var(--mut);white-space:nowrap}
+    .hlink{text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:.25rem;padding-inline:.3rem;font-size:.8125rem;color:var(--mut);white-space:nowrap}
     @media (min-width:38rem){.top-r{gap:.45rem}.hlink{min-height:44px;font-size:.9375rem;padding-inline:.5rem}}
     @media (max-width:37.99rem){.hlink span{display:none}}
     .hlink img{width:20px;height:20px;flex:none}
@@ -110,7 +100,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .foot li a{display:inline-flex;min-height:44px;align-items:center}
     .foot p{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0;color:var(--tx)}
     .foot .hub-link{display:inline-flex;align-items:center;gap:.35rem;font-weight:700;color:var(--acc-ic);text-decoration:underline;text-underline-offset:3px}
-    #install{min-height:38px}
+    #install{min-height:44px}
     @media (min-width:38rem){#install{min-height:44px}}
     #toast{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));max-width:26rem;margin-inline:auto;background:var(--ink3);border:1px solid var(--acc);border-radius:var(--r1);padding:.75rem 1rem;display:flex;gap:1rem;align-items:center;justify-content:space-between;z-index:100}
     #toast button{min-height:44px;padding:0 1rem;border:0;border-radius:8px;background:var(--acc);color:var(--acc-ink);font:700 1rem var(--ui)}
@@ -170,6 +160,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
   <slot />
   <footer class="foot"><div class:list={["wrap",{ narrow }]}>
     <p><svg class="ic" aria-hidden="true" style="color:var(--acc-ic)"><use href="#i-lock" /></svg>Files never leave your device. No accounts, no ads, no watermarks. Part of <a class="hub-link" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a>.</p>
+    <label style="display:flex;gap:.6rem;align-items:center;min-height:44px;margin-top:.75rem;cursor:pointer"><input id="askname" type="checkbox" style="width:1.25rem;height:1.25rem;accent-color:var(--acc)" />Ask for file name before saving</label>
     <ul>{nav.map(([href, label]) => <li><a href={href}>{label}</a></li>)}<li><a href="/about">About and privacy</a></li><li><a href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a></li></ul>
   </div></footer>
   <div id="ibar" role="region" aria-label="Install Zehnix-PDF" hidden><p id="ibar-t"></p><span><button id="ibar-yes" class="btn pri sm" type="button">Install</button><button id="ibar-no" class="btn sm" type="button">Not now</button></span></div>

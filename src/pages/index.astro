@@ -185,7 +185,7 @@ import { more } from "../data/tools";
     .tools-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.5rem}
     .tools-top h2{margin:0}
     .tsearch{flex:1 1 16rem;max-width:22rem}
-    .tsearch input{width:100%;min-height:46px;padding:0 1rem;border-radius:999px;border:1px solid var(--line2);background:var(--ink2);color:var(--tx);font:400 .9375rem var(--ui)}
+    .tsearch input{width:100%;min-height:46px;padding:0 1rem;border-radius:999px;border:1px solid var(--line2);background:var(--ink2);color:var(--tx);font:400 1rem var(--ui)}
     .tsearch input:focus{border-color:var(--acc-ic)}
     .soon{color:var(--dim);margin:1.25rem 0 0}
     .faq{padding-top:clamp(4rem,10vw,7rem)}.faq>*{max-width:48rem}.faq h2{margin-bottom:1rem}
@@ -211,7 +211,9 @@ import { more } from "../data/tools";
   </style>
 
   <script>
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion-off");
+    const nc: any = (navigator as any).connection || {};
+    const lite = matchMedia("(prefers-reduced-motion: reduce)").matches || nc.saveData || /(^|-)2g$/.test(nc.effectiveType || "") || ((navigator as any).deviceMemory ?? 8) <= 2;
+    if (lite) document.documentElement.classList.add("motion-off");
     else import("../scripts/hero");
   </script>
   <script>
@@ -247,7 +249,7 @@ import { more } from "../data/tools";
     let picked: File | null = null;
 
     function openSheet(f: File) {
-      if (!isPdf(f)) { alert("Please choose a PDF file."); return; }
+      if (!isPdf(f)) { dispatchEvent(new CustomEvent("zx-toast", { detail: { msg: "Please choose a PDF file." } })); return; }
       picked = f;
       if (meta) meta.textContent = `${f.name} (${fmt(f.size)})`;
       if (dlg && typeof dlg.showModal === "function") dlg.showModal();

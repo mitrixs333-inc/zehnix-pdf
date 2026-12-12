@@ -22,12 +22,14 @@ export function askName(base: string, ext: string): Promise<string | null> {
 // Lets the person pick the file name, then saves. Resolves false if they cancel.
 export async function download(data: BlobPart, name: string, type: string): Promise<boolean> {
   const dot = name.lastIndexOf(".");
-  const chosen = await askName(dot > 0 ? name.slice(0, dot) : name, dot > 0 ? name.slice(dot + 1) : "");
+  let ask = false; try { ask = localStorage.getItem("zehnix-pdf-askname") === "1"; } catch {}
+  const chosen = ask ? await askName(dot > 0 ? name.slice(0, dot) : name, dot > 0 ? name.slice(dot + 1) : "") : name;
   if (chosen === null) return false;
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = Object.assign(document.createElement("a"), { href: url, download: chosen });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+  dispatchEvent(new CustomEvent("zx-saved", { detail: { name: chosen, asked: ask } }));
   return true;
 }
 
@@ -79,7 +81,17 @@ export function renderList(ul: HTMLElement, files: File[], onChange: () => void)
       b.onclick = () => { fn(); onChange(); };
       return b;
     };
-    li.append(nm, sz,
+    const g = document.createElement("span");
+    g.className = "grip"; g.textContent = "⠿"; g.setAttribute("aria-hidden", "true");
+    g.onpointerdown = (e) => {
+      e.preventDefault(); g.setPointerCapture(e.pointerId); li.classList.add("drag"); let to = i;
+      g.onpointermove = (m) => {
+        const el = document.elementFromPoint(m.clientX, m.clientY)?.closest("li");
+        if (el && el.parentElement === ul) { to = [...ul.children].indexOf(el); ul.querySelectorAll("li").forEach((x) => x.classList.toggle("over", x === el)); }
+      };
+      g.onpointerup = () => { g.onpointermove = g.onpointerup = null; if (to !== i) { const [f] = files.splice(i, 1); files.splice(to, 0, f); } onChange(); };
+    };
+    li.append(g, nm, sz,
       mk("↑", "Move up", () => { [files[i - 1], files[i]] = [files[i], files[i - 1]]; }, i === 0),
       mk("↓", "Move down", () => { [files[i + 1], files[i]] = [files[i], files[i + 1]]; }, i === files.length - 1),
       mk("✕", "Remove", () => { files.splice(i, 1); }));
@@ -96,3 +108,29 @@ export const cap = (mb: number) => {
   return (small ? Math.min(mb, 60) : mb) * 1048576;
 };
 export const mbText = (b: number) => Math.round(b / 1048576) + " MB";
+
+// Dialog that asks for one line of text. Resolves null on cancel.
+export function askText(title: string, initial = ""): Promise<string | null> {
+  return new Promise((resolve) => {
+    const d = document.createElement("dialog");
+    d.className = "nm-dlg"; d.setAttribute("aria-label", title);
+    d.innerHTML = '<form method="dialog"><label for="tx-in"></label><input id="tx-in" type="text" autocomplete="off" maxlength="300" /><div class="nm-btns"><button class="btn pri" value="ok">Save</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div></form>';
+    d.querySelector("label")!.textContent = title;
+    const input = d.querySelector("input")!; input.value = initial; input.dir = "auto";
+    d.onclose = () => { const ok = d.returnValue === "ok"; d.remove(); resolve(ok ? input.value : null); };
+    document.body.append(d); d.showModal(); input.focus(); input.select();
+  });
+}
+
+// Text with characters Helvetica cannot encode (Urdu, Arabic, Hindi, Chinese...) is drawn by the browser into a PNG.
+export const needsImg = (s: string) => /[^\u0020-\u007e\u00a0-\u00ff]/.test(s);
+export async function textPng(text: string, size: number, hex: string) {
+  const px = Math.max(24, Math.round(size * 3)), font = `${px}px "Noto Nastaliq Urdu","Noto Naskh Arabic",Tahoma,"Segoe UI",system-ui,sans-serif`;
+  const c = document.createElement("canvas"), ctx = c.getContext("2d")!;
+  ctx.font = font;
+  c.width = Math.ceil(ctx.measureText(text).width) + 12; c.height = Math.ceil(px * 1.8);
+  ctx.font = font; ctx.fillStyle = hex; ctx.textBaseline = "middle"; ctx.fillText(text, 6, c.height / 2);
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+  if (!blob) throw new Error("text-image");
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), w: c.width, h: c.height, k: size / px };
+}

@@ -33,7 +33,7 @@ import Seo from "../components/Seo.astro";
         </label>
       </div>
       <label id="rng-wrap" class="field">Pages to scan <input id="rng" type="text" value="all" placeholder="e.g. all or 1-3, 5" /></label>
-      <p class="note">First use of a language downloads its ~4–12 MB OCR model once and caches it on your device for offline use.</p>
+      <p class="note">First use of a language downloads its ~4–12 MB OCR model once and caches it on your device for offline use. For Urdu, Arabic, Hindi and Chinese the copied text works, but the searchable PDF cannot embed a text layer yet.</p>
     </div>
     <div class="actions">
       <progress id="bar" max="1" value="0" hidden></progress>
@@ -127,7 +127,7 @@ import Seo from "../components/Seo.astro";
     let worker: any = null;
     let pj: any = null;
     try {
-      status.textContent = "Loading OCR engine...";
+      status.textContent = "Loading OCR engine…";
       worker = await createWorker(lang, 1, {
         workerPath: "/tesseract/worker.min.js",
         corePath: "/tesseract",

@@ -6,11 +6,16 @@ ScrollTrigger.config({ ignoreMobileResize: true });
 
 document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
   a.addEventListener("click", (e) => {
-    const el = document.querySelector(a.getAttribute("href")!);
+    const h = a.getAttribute("href")!;
+    if (h.length < 2) return;
+    const el = document.querySelector<HTMLElement>(h);
     if (!el) return;
     e.preventDefault();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+    if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+    history.replaceState(null, "", h);
   }));
 
 const mm = gsap.matchMedia();

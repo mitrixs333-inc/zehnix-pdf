@@ -95,7 +95,7 @@ import Seo from "../components/Seo.astro";
       </div>
     </div>
 
-    <p class="note">Text watermarks support English letters, numbers and symbols. For Urdu or custom fonts, upload an image watermark.</p>
+    <p class="note">Text watermarks support English, Urdu, Arabic, Hindi, and symbols.</p>
     <div class="actions">
       <p id="status" role="status" aria-live="polite"></p>
       <button id="go" class="btn pri" type="button">Save PDF</button>
@@ -108,7 +108,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, needsImg, textPng } from "../scripts/util";
 
   const MAX = cap(100);
   const PREFS_KEY = "zehnix-pdf-stamp-prefs";
@@ -290,10 +290,9 @@ import Seo from "../components/Seo.astro";
     const pn = on("pn"), wt = v("wmt").trim();
     if (!pn && wmMode === "none") return err("Turn on page numbers or a watermark.");
     if (wmMode === "text" && !wt) return err("Enter the watermark text.");
-    if (wmMode === "text" && !/^[\x20-\x7e]+$/.test(wt)) return err("Text watermark supports English letters, numbers and symbols only. Use Image / Logo for other scripts.");
     if (wmMode === "img" && !wmCanvas) return err("Choose a watermark image first.");
     if (!bytes) return;
-    const go = $("go") as HTMLButtonElement; go.disabled = true; $("status").textContent = "Working...";
+    const go = $("go") as HTMLButtonElement; go.disabled = true; $("status").textContent = "Working…";
     try {
       const pdf = await PDFDocument.load(bytes), font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
       let wmImg: any = null;
@@ -301,6 +300,9 @@ import Seo from "../components/Seo.astro";
         const blob = await new Promise<Blob | null>((r) => wmCanvas!.toBlob(r, "image/png"));
         if (!blob) throw new Error("png");
         wmImg = await pdf.embedPng(new Uint8Array(await blob.arrayBuffer()));
+      } else if (wmMode === "text" && needsImg(wt)) {
+        const t = await textPng(wt, 64, COLORS[v("wmc")][3]);
+        wmImg = await pdf.embedPng(t.bytes);
       }
       const pages = pdf.getPages(), skip1 = on("skip1"), skipOffset = skip1 ? 1 : 0;
       const start = Math.max(1, Math.floor(+v("start") || 1)), total = start + (pages.length - 1 - skipOffset);
@@ -322,7 +324,7 @@ import Seo from "../components/Seo.astro";
 
           for (const [vx, vy] of pts) {
             const { x: cx, y: cy } = toPageCoords(vx, vy, W, H, rot);
-            if (wmMode === "text") {
+            if (wmMode === "text" && !wmImg) {
               const size = Math.max(12, visW * szPct * 0.22 * (lay === "tile" ? 0.55 : 1));
               const tw = bold.widthOfTextAtSize(wt, size);
               pg.drawText(wt, { x: cx - (tw / 2) * c + 0.35 * size * s, y: cy - (tw / 2) * s - 0.35 * size * c, size, font: bold, color: rgb(cr, cg, cb), opacity: op, rotate: degrees(totalAng) });

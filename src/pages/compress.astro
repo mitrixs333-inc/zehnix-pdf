@@ -155,10 +155,10 @@ import Seo from "../components/Seo.astro";
     try {
       let res: R;
       if (level === "light") {
-        status.textContent = "Optimizing..."; res = await light();
+        status.textContent = "Optimizing…"; res = await light();
       } else {
         if (level === "aggr") {
-          status.textContent = "Opening PDF...";
+          status.textContent = "Opening PDF…";
           pj = await pdfjs.getDocument({ data: src!.slice(0), ...pdfOpts }).promise;
         }
         const fn = level === "smart"

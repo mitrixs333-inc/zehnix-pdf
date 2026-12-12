@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
+if (process.env.PUBLIC_INDEXABLE === "true" && !process.env.PUBLIC_SITE_URL) throw new Error("Set PUBLIC_SITE_URL when PUBLIC_INDEXABLE=true");
 const v = (process.env.CF_PAGES_COMMIT_SHA || Date.now().toString(36)).slice(0, 10);
 const pages = readdirSync("dist")
   .filter((f) => f.endsWith(".html"))

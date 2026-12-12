@@ -55,7 +55,7 @@ import Seo from "../components/Seo.astro";
         <button data-sz="18" aria-pressed="true" type="button">M</button>
         <button data-sz="28" aria-pressed="false" type="button">L</button>
       </div>
-      <input id="txt-val" class="pill-in" type="text" value="Approved" placeholder="Text to tap..." aria-label="Text to place" />
+      <input id="txt-val" class="pill-in" type="text" value="Approved" placeholder="Text to tap…" aria-label="Text to place" />
       <button id="undo" class="btn sm" type="button">Undo</button>
       <button id="clr" class="btn sm" type="button">Clear</button>
     </div>
@@ -100,7 +100,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, StandardFonts, rgb } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, askText, textPng, needsImg } from "../scripts/util";
 
   type Ann =
     | { kind: "text"; x: number; y: number; text: string; color: string; size: number }
@@ -108,6 +108,7 @@ import Seo from "../components/Seo.astro";
     | { kind: "pen"; pts: [number, number][]; color: string; size: number };
 
   const MAX = cap(100);
+  let zoomed = false;
   let bytes: ArrayBuffer | null = null, outBytes: Uint8Array | null = null, base = "document";
   let pj: any = null, page = 1, numPages = 1;
   let mode: "text" | "highlight" | "pen" | "box" | "forms" = "text";
@@ -209,7 +210,7 @@ import Seo from "../components/Seo.astro";
     ($("prev") as HTMLButtonElement).disabled = page <= 1;
     ($("next") as HTMLButtonElement).disabled = page >= numPages;
     const pg = await pj.getPage(page);
-    const vp = pg.getViewport({ scale: 1.5 });
+    const vp = pg.getViewport({ scale: zoomed ? 3 : 1.5 });
     const cv = $("cv") as HTMLCanvasElement;
     cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
     const ctx = cv.getContext("2d")!;
@@ -267,8 +268,7 @@ import Seo from "../components/Seo.astro";
           box.onpointerup = () => {
             box.onpointermove = null; box.onpointerup = null;
             if (!moved) {
-              const nv = prompt("Edit text:", a.text);
-              if (nv !== null && nv.trim()) { a.text = nv.trim(); drawOverlay(); }
+              askText("Edit text", a.text).then((nv) => { if (nv !== null && nv.trim()) { a.text = nv.trim(); drawOverlay(); } });
             }
           };
         };
@@ -359,6 +359,7 @@ import Seo from "../components/Seo.astro";
   $("zoom").onclick = () => {
     const z = pv.classList.toggle("zoom");
     $("zoom").textContent = z ? "1× Fit" : "2× Zoom";
+    zoomed = z; renderPage();
   };
   $("prev").onclick = () => { if (page > 1) { page--; renderPage(); } };
   $("next").onclick = () => { if (page < numPages) { page++; renderPage(); } };
@@ -368,7 +369,7 @@ import Seo from "../components/Seo.astro";
     err();
     const go = $("go") as HTMLButtonElement, bar = $("bar") as HTMLProgressElement, status = $("status");
     go.disabled = true; bar.hidden = false; bar.removeAttribute("value");
-    status.textContent = "Applying form fields and annotations...";
+    status.textContent = "Applying form fields and annotations…";
     try {
       const doc = await PDFDocument.load(bytes.slice(0));
       const font = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -404,7 +405,7 @@ import Seo from "../components/Seo.astro";
             }
           } else if (a.kind === "text") {
             const fsz = Math.max(9, (a.size / 600) * width);
-            try { pg.drawText(a.text, { x: a.x * width, y: height - a.y * height - fsz, size: fsz, font, color: c }); } catch {}
+            if (needsImg(a.text)) { const t = await textPng(a.text, fsz, a.color); const im = await doc.embedPng(t.bytes); pg.drawImage(im, { x: a.x * width, y: height - a.y * height - t.h * t.k * 0.85, width: t.w * t.k, height: t.h * t.k }); } else try { pg.drawText(a.text, { x: a.x * width, y: height - a.y * height - fsz, size: fsz, font, color: c }); } catch {}
           }
         }
       }

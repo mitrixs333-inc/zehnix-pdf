@@ -108,7 +108,7 @@ import Seo from "../components/Seo.astro";
     const bar = $("bar") as HTMLProgressElement, status = $("status");
     const go = $("go") as HTMLButtonElement;
     go.disabled = true; bar.hidden = false; bar.removeAttribute("value");
-    status.textContent = "Encrypting with AES-256...";
+    status.textContent = "Encrypting with AES-256…";
     try {
       const encrypted = await lock(new Uint8Array(bytes.slice(0)), p1, { algo: "aes256" });
       outBytes = encrypted;

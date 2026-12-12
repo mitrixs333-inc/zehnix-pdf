@@ -9,11 +9,13 @@ import Seo from "../components/Seo.astro";
 <main class="tool" id="main">
   <ToolHead title="Images to PDF" lede="Turn photos and screenshots into one PDF with custom page size and margins." />
   <DropZone title="Choose images" hint="JPG, PNG or WebP. Up to 100 images." accept="image/*" multiple />
+  <p class="row"><button id="scan0" class="btn" type="button">Scan with camera</button><input id="scan-in" type="file" accept="image/*" capture="environment" hidden /></p>
   <section id="tool" hidden>
     <div class="ws">
       <div class="ws-main">
         <div class="row" style="justify-content:space-between;margin:0">
           <button id="add" class="btn sm" type="button">+ Add more images</button>
+          <button id="scan" class="btn sm" type="button">Scan with camera</button>
           <button id="rev" class="btn sm" type="button">Reverse order</button>
         </div>
         <ul id="list" class="list"></ul>
@@ -166,6 +168,9 @@ import Seo from "../components/Seo.astro";
 
   const input = $("file") as HTMLInputElement;
   wireDrop($("drop"), input, add);
+  const scanIn = $("scan-in") as HTMLInputElement;
+  $("scan0").onclick = $("scan").onclick = () => scanIn.click();
+  scanIn.onchange = () => { add([...(scanIn.files ?? [])]); scanIn.value = ""; };
   $("add").onclick = () => input.click();
   $("rev").onclick = () => { items.reverse(); show(); };
   $("size").onchange = show;

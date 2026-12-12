@@ -43,9 +43,10 @@ import Seo from "../components/Seo.astro";
 </main>
 <script>
   import { PDFDocument } from "pdf-lib";
+  import { openPdf } from "../scripts/pdfjs";
   import { $, cap, mbText, baseName, download, handOff, fmt, takeShared, wireDrop } from "../scripts/util";
   const MAX = cap(300);
-  type Item = { file: File; pages: number | null; range: string; doc?: PDFDocument };
+  type Item = { file: File; pages: number | null; range: string; doc?: PDFDocument; thumb?: string };
   const items: Item[] = [];
   let cancelled = false;
   const err = (m = "") => ($("err").textContent = m);
@@ -69,6 +70,19 @@ import Seo from "../components/Seo.astro";
     const ul = $("list"); ul.textContent = "";
     items.forEach((it, i) => {
       const li = document.createElement("li");
+      const g = document.createElement("span");
+      g.className = "grip"; g.textContent = "⠿"; g.setAttribute("aria-hidden", "true");
+      g.onpointerdown = (e) => {
+        e.preventDefault(); g.setPointerCapture(e.pointerId); li.classList.add("drag"); let to = i;
+        g.onpointermove = (m) => {
+          const el = document.elementFromPoint(m.clientX, m.clientY)?.closest("li");
+          if (el && el.parentElement === ul) { to = [...ul.children].indexOf(el); ul.querySelectorAll("li").forEach((x) => x.classList.toggle("over", x === el)); }
+        };
+        g.onpointerup = () => { g.onpointermove = g.onpointerup = null; if (to !== i) { const [mv] = items.splice(i, 1); items.splice(to, 0, mv); } show(); };
+      };
+      const th = document.createElement(it.thumb ? "img" : "span") as HTMLElement;
+      th.className = "thumb";
+      if (it.thumb) { (th as HTMLImageElement).src = it.thumb; (th as HTMLImageElement).alt = ""; }
       const meta = document.createElement("div"); meta.className = "meta";
       const nm = Object.assign(document.createElement("span"), { className: "nm", textContent: `${i + 1}. ${it.file.name}` });
       const sz = Object.assign(document.createElement("span"), { className: "sz", textContent: `${it.pages ?? "..."} pages · ${fmt(it.file.size)}` });
@@ -86,7 +100,7 @@ import Seo from "../components/Seo.astro";
         b.onclick = () => { fn(); show(); };
         return b;
       };
-      li.append(meta, rng,
+      li.append(g, th, meta, rng,
         mk("↑", "Move up", () => { [items[i - 1], items[i]] = [items[i], items[i - 1]]; }, i === 0),
         mk("↓", "Move down", () => { [items[i + 1], items[i]] = [items[i], items[i + 1]]; }, i === items.length - 1),
         mk("✕", "Remove", () => { items.splice(i, 1); }));
@@ -110,8 +124,17 @@ import Seo from "../components/Seo.astro";
     for (const it of items) {
       if (it.pages !== null) continue;
       try {
-        it.doc = await PDFDocument.load(await it.file.arrayBuffer());
+        const buf = await it.file.arrayBuffer();
+        it.doc = await PDFDocument.load(buf);
         it.pages = it.doc.getPageCount();
+        const pj = await openPdf(buf);
+        const pg = await pj.getPage(1);
+        const vp = pg.getViewport({ scale: 0.22 });
+        const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        await pg.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
+        pg.cleanup(); await pj.destroy();
+        it.thumb = c.toDataURL("image/jpeg", 0.72);
+        c.width = c.height = 0;
       } catch {
         it.pages = 0;
       }
@@ -140,7 +163,7 @@ import Seo from "../components/Seo.astro";
         (await out.copyPages(src, indices)).forEach((p) => out.addPage(p));
         await new Promise((r) => setTimeout(r));
       }
-      $("status").textContent = "Saving...";
+      $("status").textContent = "Saving…";
       const bytes = await out.save();
       const outName = baseName(items[0].file) + "_merged.pdf";
       if (next) return await handOff(bytes as BlobPart, outName, "application/pdf", next);

@@ -448,7 +448,7 @@ import Seo from "../components/Seo.astro";
 
   async function run(next?: string) {
     if (!place.size || !pdfBytes) return;
-    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement; go.disabled = tc.disabled = true; err(); $("status").textContent = "Saving...";
+    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement; go.disabled = tc.disabled = true; err(); $("status").textContent = "Saving…";
     try {
       const pdf = await PDFDocument.load(pdfBytes), pages = pdf.getPages();
       const cache = new Map<Uint8Array, any>();
