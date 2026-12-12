@@ -156,6 +156,17 @@ input[type=password]{min-height:46px;width:100%;max-width:22rem;padding:0 .85rem
 input[type=text],input[type=number],input[type=password],select,textarea{border-color:var(--dim)}#drop{border-color:var(--dim)}
 @media (pointer:coarse){.shift-tip{display:none}}
 .grip{cursor:grab;touch-action:none;user-select:none;padding:.6rem .4rem;color:var(--dim);font-size:1.1rem}.list li.over{outline:2px solid var(--acc-ic)}.list li.drag{opacity:.6}
-
-.pv-stack{display:grid;gap:1rem;width:100%;max-width:38rem;margin:0 auto;padding:.5rem 0}
-.pv-stack .pv{max-width:none;width:100%}
+.pv .textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;transform-origin:0 0;pointer-events:none;user-select:text;-webkit-user-select:text}
+.pv .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.pv .textLayer .markedContent{display:contents}.pv.sel .textLayer{pointer-events:auto}.pv .textLayer ::selection{background:rgb(59 130 246/.35)}
+.cell{position:relative}.cgrip{position:absolute;top:4px;left:4px;z-index:2;min-width:44px;min-height:44px;display:grid;place-items:center;cursor:grab;touch-action:none;user-select:none;color:#fff;background:rgb(0 0 0/.45);border-radius:8px;font-size:1.1rem}
+.cell.drag{opacity:.55}.cell.over{outline:2px solid var(--acc-ic)}
+.lthumb{width:36px;height:48px;object-fit:cover;border-radius:4px;background:#fff;flex:none}
+#sv{overflow:auto;max-height:78dvh;border-radius:8px;border:1px solid var(--line);background:var(--ink3);padding:12px 0;--z:1;overscroll-behavior:contain;touch-action:pan-x pan-y}
+#sv[hidden]{display:none}
+.svp{position:relative;width:calc(min(100%,46rem)*var(--z));margin:0 auto 12px;background:#fff;box-shadow:0 1px 6px rgb(0 0 0/.25)}
+.svp canvas{width:100%;height:100%;display:block}.svp.del{opacity:.35}
+.svp .svn{position:absolute;top:4px;right:6px;font:600 12px/1.6 var(--ui);color:#444;background:rgb(255 255 255/.8);padding:0 8px;border-radius:6px;pointer-events:none}
+.svp .textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;transform-origin:0 0;user-select:text;-webkit-user-select:text}
+.svp .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.svp .textLayer .markedContent{display:contents}.svp .textLayer ::selection{background:rgb(59 130 246/.35)}

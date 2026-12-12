@@ -215,7 +215,7 @@ import Seo from "../components/Seo.astro";
         : lay === "br" ? [[W * 0.8, H * 0.86]]
         : [[W * 0.5, H * 0.5]];
 
-      if (wmMode === "text") {
+      if (wmMode === "text" && !wmImg) {
         const txt = v("wmt").trim();
         if (txt) {
           const fSize = Math.max(14, W * szPct * 0.22 * (lay === "tile" ? 0.55 : 1));
@@ -324,7 +324,7 @@ import Seo from "../components/Seo.astro";
 
           for (const [vx, vy] of pts) {
             const { x: cx, y: cy } = toPageCoords(vx, vy, W, H, rot);
-            if (wmMode === "text" && !wmImg) {
+            if (wmMode === "text") {
               const size = Math.max(12, visW * szPct * 0.22 * (lay === "tile" ? 0.55 : 1));
               const tw = bold.widthOfTextAtSize(wt, size);
               pg.drawText(wt, { x: cx - (tw / 2) * c + 0.35 * size * s, y: cy - (tw / 2) * s - 0.35 * size * c, size, font: bold, color: rgb(cr, cg, cb), opacity: op, rotate: degrees(totalAng) });

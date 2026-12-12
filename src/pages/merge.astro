@@ -81,7 +81,7 @@ import Seo from "../components/Seo.astro";
         g.onpointerup = () => { g.onpointermove = g.onpointerup = null; if (to !== i) { const [mv] = items.splice(i, 1); items.splice(to, 0, mv); } show(); };
       };
       const th = document.createElement(it.thumb ? "img" : "span") as HTMLElement;
-      th.className = "thumb";
+      th.className = "lthumb";
       if (it.thumb) { (th as HTMLImageElement).src = it.thumb; (th as HTMLImageElement).alt = ""; }
       const meta = document.createElement("div"); meta.className = "meta";
       const nm = Object.assign(document.createElement("span"), { className: "nm", textContent: `${i + 1}. ${it.file.name}` });

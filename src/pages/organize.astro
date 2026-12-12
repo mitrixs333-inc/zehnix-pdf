@@ -70,7 +70,7 @@ import Seo from "../components/Seo.astro";
     const box = p === 0
       ? '<div class="box" style="background:#fff;color:#555;font-size:.8rem;font-weight:600">Blank</div>'
       : '<div class="box"><canvas></canvas></div>';
-    d.innerHTML = box + '<div class="bar"><button type="button" data-a="l" aria-label="Move earlier">◀</button><span class="grip" data-drag="1" aria-label="Drag to reorder" style="cursor:grab;touch-action:none;padding:0 .25rem">⠿</span><b></b><button type="button" data-a="r" aria-label="Move later">▶</button></div><div class="bar"><button type="button" data-a="ccw" aria-label="Rotate left">↺</button><button type="button" data-a="cw" aria-label="Rotate right">↻</button><button type="button" data-a="dup" aria-label="Duplicate page">⊕</button><button type="button" data-a="x" aria-label="Delete or restore page">✕</button></div>';
+    d.innerHTML = '<span class="cgrip" aria-hidden="true">⠿</span>' + box + '<div class="bar"><button type="button" data-a="l" aria-label="Move earlier">◀</button><b></b><button type="button" data-a="r" aria-label="Move later">▶</button></div><div class="bar"><button type="button" data-a="ccw" aria-label="Rotate left">↺</button><button type="button" data-a="cw" aria-label="Rotate right">↻</button><button type="button" data-a="dup" aria-label="Duplicate page">⊕</button><button type="button" data-a="x" aria-label="Delete or restore page">✕</button></div>';
     return d;
   }
   function render() {
@@ -110,45 +110,22 @@ import Seo from "../components/Seo.astro";
     else if (a === "x") it.del = !it.del;
     render();
   };
-  
   $("grid").addEventListener("pointerdown", (e) => {
-    const g = (e.target as HTMLElement).closest("[data-drag]") as HTMLElement | null;
-    if (!g) return;
-    const cell = g.closest(".cell") as HTMLElement;
-    const fromId = +cell.dataset.id!;
-    const fromIdx = items.findIndex((x) => x.id === fromId);
-    if (fromIdx < 0) return;
-    e.preventDefault();
-    g.setPointerCapture(e.pointerId);
-    cell.style.opacity = "0.55";
-    let toIdx = fromIdx;
-    const onMove = (m: PointerEvent) => {
-      const target = document.elementFromPoint(m.clientX, m.clientY)?.closest(".cell") as HTMLElement | null;
-      if (!target) return;
-      const tid = +target.dataset.id!;
-      const idx = items.findIndex((x) => x.id === tid);
-      if (idx >= 0) {
-        toIdx = idx;
-        $("grid").querySelectorAll<HTMLElement>(".cell").forEach((c) => {
-          c.style.borderColor = c === target ? "var(--acc)" : "";
-        });
-      }
+    const g = (e.target as HTMLElement).closest(".cgrip") as HTMLElement | null; if (!g) return;
+    e.preventDefault(); g.setPointerCapture(e.pointerId);
+    const cell = g.closest(".cell") as HTMLElement, id = +cell.dataset.id!; let over: HTMLElement | null = null;
+    cell.classList.add("drag");
+    const clear = () => document.querySelectorAll(".cell.over").forEach((x) => x.classList.remove("over"));
+    g.onpointermove = (m) => {
+      if (m.clientY < 80) scrollBy(0, -14); else if (m.clientY > innerHeight - 80) scrollBy(0, 14);
+      const el = (document.elementFromPoint(m.clientX, m.clientY) as HTMLElement | null)?.closest(".cell") as HTMLElement | null;
+      clear(); over = el && el !== cell ? el : null; over?.classList.add("over");
     };
-    const onUp = () => {
-      g.removeEventListener("pointermove", onMove);
-      g.removeEventListener("pointerup", onUp);
-      g.removeEventListener("pointercancel", onUp);
-      if (toIdx !== fromIdx) {
-        const [mv] = items.splice(fromIdx, 1);
-        items.splice(toIdx, 0, mv);
-      }
-      render();
+    g.onpointerup = () => {
+      g.onpointermove = g.onpointerup = null; cell.classList.remove("drag"); clear();
+      if (over) { const from = items.findIndex((x) => x.id === id), to = items.findIndex((x) => x.id === +over!.dataset.id!); const [it] = items.splice(from, 1); items.splice(to, 0, it); render(); }
     };
-    g.addEventListener("pointermove", onMove);
-    g.addEventListener("pointerup", onUp);
-    g.addEventListener("pointercancel", onUp);
   });
-
   $("undo").onclick = () => {
     cells.clear();
     items = Array.from({ length: doc.numPages }, (_, i) => {

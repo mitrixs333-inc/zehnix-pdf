@@ -68,6 +68,19 @@ export function wireDrop(drop: HTMLElement, input: HTMLInputElement, onFiles: (f
 }
 
 // Reorderable list with up/down/remove buttons (touch and keyboard friendly). Mutates `files`.
+const thumbCache = new WeakMap<File, string>();
+async function pdfThumb(f: File): Promise<string | null> {
+  if (thumbCache.has(f)) return thumbCache.get(f)!;
+  try {
+    const { openPdf } = await import("./pdfjs");
+    const d = await openPdf(await f.arrayBuffer()).promise, p = await d.getPage(1);
+    const vp = p.getViewport({ scale: 96 / p.getViewport({ scale: 1 }).width });
+    const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    await p.render({ canvasContext: c.getContext("2d")!, viewport: vp } as any).promise;
+    const u = c.toDataURL("image/jpeg", 0.7); d.destroy(); thumbCache.set(f, u); return u;
+  } catch { return null; }
+}
+
 export function renderList(ul: HTMLElement, files: File[], onChange: () => void) {
   ul.textContent = "";
   files.forEach((f, i) => {
@@ -91,7 +104,10 @@ export function renderList(ul: HTMLElement, files: File[], onChange: () => void)
       };
       g.onpointerup = () => { g.onpointermove = g.onpointerup = null; if (to !== i) { const [f] = files.splice(i, 1); files.splice(to, 0, f); } onChange(); };
     };
-    li.append(g, nm, sz,
+    const th = document.createElement("img");
+    th.className = "lthumb"; th.alt = ""; th.hidden = true;
+    if ((f.type === "application/pdf" || /\.pdf$/i.test(f.name)) && f.size < 40 * 1048576) pdfThumb(f).then((u) => { if (u) { th.src = u; th.hidden = false; } });
+    li.append(g, th, nm, sz,
       mk("↑", "Move up", () => { [files[i - 1], files[i]] = [files[i], files[i - 1]]; }, i === 0),
       mk("↓", "Move down", () => { [files[i + 1], files[i]] = [files[i], files[i + 1]]; }, i === files.length - 1),
       mk("✕", "Remove", () => { files.splice(i, 1); }));
