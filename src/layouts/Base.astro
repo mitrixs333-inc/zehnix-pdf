@@ -17,17 +17,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
   <meta name="robots" content={indexable ? "index,follow" : "noindex"} />
   {site && <link rel="canonical" href={site + path} />}
   <meta id="meta-tc" name="theme-color" content="#0D090F" />
-  <script is:inline>
-    try {
-      var t = localStorage.getItem("zehnix-pdf-theme");
-      if (t === "light" || t === "dark") {
-        document.documentElement.dataset.theme = t;
-        document.getElementById("meta-tc").content = t === "light" ? "#FFF5F5" : "#0D090F";
-      } else if (matchMedia("(prefers-color-scheme:light)").matches) {
-        document.getElementById("meta-tc").content = "#FFF5F5";
-      }
-    } catch (e) {}
-  </script>
+  <script src="/theme.js" is:inline></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon.ico" sizes="32x32" />
   <link rel="manifest" href="/manifest.webmanifest" />
@@ -50,12 +40,12 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     @media (prefers-color-scheme:light){
       :root:not([data-theme="dark"]){
         --ink:#FFF5F5;--ink2:#F9EBEB;--ink3:#F2DCDC;--line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
-        --tx:#140B1A;--mut:#5A4A63;--dim:#74627E;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C
+        --tx:#140B1A;--mut:#5A4A63;--dim:#66546F;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C
       }
     }
     html[data-theme="light"]{
       --ink:#FFF5F5;--ink2:#F9EBEB;--ink3:#F2DCDC;--line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
-      --tx:#140B1A;--mut:#5A4A63;--dim:#74627E;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C;
+      --tx:#140B1A;--mut:#5A4A63;--dim:#66546F;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C;
       color-scheme:light
     }
     html[data-theme="dark"]{color-scheme:dark}
@@ -85,7 +75,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .btn:active{transform:scale(.97)}
     .btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
     .btn.pri:focus-visible{outline-color:var(--tx)}
-    .btn.sm{min-height:38px;padding:0 .6rem;font-size:.8125rem}
+    .btn.sm{min-height:44px;padding:0 .6rem;font-size:.8125rem}
     @media (min-width:38rem){.btn.sm{min-height:44px;padding:0 .9rem;font-size:.9375rem}}
     .btn:disabled{opacity:.45;cursor:not-allowed}
     @media (hover:hover) and (pointer:fine){.btn:hover:not(:disabled){border-color:var(--tx)}.btn.pri:hover:not(:disabled){background:var(--acc-hi)}}
@@ -95,12 +85,12 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .logo img{height:32px;width:auto;max-width:45vw;object-fit:contain}
     @media (min-width:38rem){.top{min-height:4.25rem;gap:.75rem}.logo img{height:40px;max-width:none}}
     .top-r{display:flex;gap:.25rem;align-items:center;flex-wrap:nowrap;justify-content:flex-end;min-width:0;flex:0 0 auto}
-    .hlink{text-decoration:none;font-weight:600;min-height:38px;display:inline-flex;align-items:center;gap:.25rem;padding-inline:.3rem;font-size:.8125rem;color:var(--mut);white-space:nowrap}
+    .hlink{text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:.25rem;padding-inline:.3rem;font-size:.8125rem;color:var(--mut);white-space:nowrap}
     @media (min-width:38rem){.top-r{gap:.45rem}.hlink{min-height:44px;font-size:.9375rem;padding-inline:.5rem}}
     @media (max-width:37.99rem){.hlink span{display:none}}
     .hlink img{width:20px;height:20px;flex:none}
     @media (hover:hover) and (pointer:fine){.hlink:hover{color:var(--tx)}}
-    .chips ul{display:flex;gap:.5rem;list-style:none;margin:0 0 1rem;padding:.15rem 0;overflow-x:auto;scrollbar-width:none}
+    .chips ul{display:flex;gap:.5rem;list-style:none;margin:0 0 1rem;padding:.15rem .75rem;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 1rem,#000 calc(100% - 1rem),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 1rem,#000 calc(100% - 1rem),transparent 100%)}
     .chips ul::-webkit-scrollbar{display:none}
     .chips a{min-height:44px;display:inline-flex;align-items:center;gap:.5rem;padding:0 1rem;border:1px solid var(--line);border-radius:999px;text-decoration:none;white-space:nowrap;font-weight:600;font-size:.9375rem;color:var(--mut);transition:border-color 150ms,color 150ms}
     .chips a[aria-current]{background:var(--tx);color:var(--ink);border-color:var(--tx)}
@@ -110,7 +100,7 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .foot li a{display:inline-flex;min-height:44px;align-items:center}
     .foot p{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:0;color:var(--tx)}
     .foot .hub-link{display:inline-flex;align-items:center;gap:.35rem;font-weight:700;color:var(--acc-ic);text-decoration:underline;text-underline-offset:3px}
-    #install{min-height:38px}
+    #install{min-height:44px}
     @media (min-width:38rem){#install{min-height:44px}}
     #toast{position:fixed;left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom));max-width:26rem;margin-inline:auto;background:var(--ink3);border:1px solid var(--acc);border-radius:var(--r1);padding:.75rem 1rem;display:flex;gap:1rem;align-items:center;justify-content:space-between;z-index:100}
     #toast button{min-height:44px;padding:0 1rem;border:0;border-radius:8px;background:var(--acc);color:var(--acc-ink);font:700 1rem var(--ui)}
@@ -136,6 +126,10 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     <symbol id="i-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M12 6v13M9 19h6"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/></symbol>
     <symbol id="i-redact" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7 9h10M7 13h6" stroke-width="2.5"/><path d="M7 17h10"/></symbol>
+    <symbol id="i-studio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 9h5M13 13h4M13 17h3"/></symbol>
+    <symbol id="i-annotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-ocr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 9h10M7 12h7M7 15h9"/></symbol>
+    <symbol id="i-protect" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/><rect x="9.5" y="11" width="5" height="4" rx="1"/><path d="M10.5 11v-1.2a1.5 1.5 0 0 1 3 0V11"/></symbol>
     <symbol id="i-crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
     <symbol id="i-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   </svg>
@@ -165,7 +159,8 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
   )}
   <slot />
   <footer class="foot"><div class:list={["wrap",{ narrow }]}>
-    <p><svg class="ic" aria-hidden="true" style="color:var(--acc-ic)"><use href="#i-lock" /></svg>Files never leave your device. No accounts, no ads, no watermarks. Part of <a class="hub-link" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a>.</p>
+    <p><svg class="ic" aria-hidden="true" style="color:var(--acc-ic)"><use href="#i-lock" /></svg><span>Files never leave your device. No accounts, no ads, no watermarks. Part of <a class="hub-link" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a>.</span></p>
+    <label style="display:flex;gap:.6rem;align-items:center;min-height:44px;margin-top:.75rem;cursor:pointer"><input id="askname" type="checkbox" style="width:1.25rem;height:1.25rem;accent-color:var(--acc)" />Ask for file name before saving</label>
     <ul>{nav.map(([href, label]) => <li><a href={href}>{label}</a></li>)}<li><a href="/about">About and privacy</a></li><li><a href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a></li></ul>
   </div></footer>
   <div id="ibar" role="region" aria-label="Install Zehnix-PDF" hidden><p id="ibar-t"></p><span><button id="ibar-yes" class="btn pri sm" type="button">Install</button><button id="ibar-no" class="btn sm" type="button">Not now</button></span></div>

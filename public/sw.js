@@ -1,5 +1,5 @@
 const V = "zehnix-pdf-dev", SHARE = "zehnix-pdf-share";
-const PAGES = [/*PAGES*/, "/offline", "/manifest.webmanifest", "/favicon.svg", "/icons/icon-192.png", "/icons/apple-touch-icon.png"];
+const PAGES = [/*PAGES*/, "/offline", "/theme.js", "/manifest.webmanifest", "/favicon.svg", "/icons/icon-192.png", "/icons/apple-touch-icon.png"];
 const ABS = /\/_astro\/[\w.\-]+\.(?:m?js|css|wasm)/g;
 const REL = /["'`]\.\/([\w.\-]+\.(?:m?js|css|wasm))["'`]/g;
 
@@ -37,7 +37,7 @@ self.addEventListener("message", (e) => {
 });
 
 const put = (r, res) => { if (res.ok) clean(res.clone()).then((x) => caches.open(V).then((k) => k.put(r, x))); return res; };
-const net = (r) => new Promise((ok, no) => { const t = setTimeout(no, 4000); fetch(r).then((x) => { clearTimeout(t); ok(x); }, (e) => { clearTimeout(t); no(e); }); });
+const net = (r) => new Promise((ok, no) => { const t = setTimeout(no, 2500); fetch(r).then((x) => { clearTimeout(t); ok(x); }, (e) => { clearTimeout(t); no(e); }); });
 
 async function share(req) {
   const fs = (await req.formData()).getAll("files").filter((f) => f instanceof File);

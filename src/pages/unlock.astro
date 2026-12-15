@@ -64,7 +64,7 @@ import Seo from "../components/Seo.astro";
     ($("go") as HTMLButtonElement).hidden = true; $("cancel").hidden = false; bar.hidden = false;
     let pj: any = null;
     try {
-      status.textContent = "Opening PDF...";
+      status.textContent = "Opening PDF…";
       pj = await pdfjs.getDocument({ data: bytes.slice(0), password, ...pdfOpts }).promise;
       const out = await PDFDocument.create();
       for (let p = 1; p <= pj.numPages; p++) {

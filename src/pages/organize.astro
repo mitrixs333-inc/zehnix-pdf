@@ -70,7 +70,7 @@ import Seo from "../components/Seo.astro";
     const box = p === 0
       ? '<div class="box" style="background:#fff;color:#555;font-size:.8rem;font-weight:600">Blank</div>'
       : '<div class="box"><canvas></canvas></div>';
-    d.innerHTML = box + '<div class="bar"><button type="button" data-a="l" aria-label="Move earlier">◀</button><b></b><button type="button" data-a="r" aria-label="Move later">▶</button></div><div class="bar"><button type="button" data-a="ccw" aria-label="Rotate left">↺</button><button type="button" data-a="cw" aria-label="Rotate right">↻</button><button type="button" data-a="dup" aria-label="Duplicate page">⊕</button><button type="button" data-a="x" aria-label="Delete or restore page">✕</button></div>';
+    d.innerHTML = '<span class="cgrip" aria-hidden="true">⠿</span>' + box + '<div class="bar"><button type="button" data-a="l" aria-label="Move earlier">◀</button><b></b><button type="button" data-a="r" aria-label="Move later">▶</button></div><div class="bar"><button type="button" data-a="ccw" aria-label="Rotate left">↺</button><button type="button" data-a="cw" aria-label="Rotate right">↻</button><button type="button" data-a="dup" aria-label="Duplicate page">⊕</button><button type="button" data-a="x" aria-label="Delete or restore page">✕</button></div>';
     return d;
   }
   function render() {
@@ -110,6 +110,22 @@ import Seo from "../components/Seo.astro";
     else if (a === "x") it.del = !it.del;
     render();
   };
+  $("grid").addEventListener("pointerdown", (e) => {
+    const g = (e.target as HTMLElement).closest(".cgrip") as HTMLElement | null; if (!g) return;
+    e.preventDefault(); g.setPointerCapture(e.pointerId);
+    const cell = g.closest(".cell") as HTMLElement, id = +cell.dataset.id!; let over: HTMLElement | null = null;
+    cell.classList.add("drag");
+    const clear = () => document.querySelectorAll(".cell.over").forEach((x) => x.classList.remove("over"));
+    g.onpointermove = (m) => {
+      if (m.clientY < 80) scrollBy(0, -14); else if (m.clientY > innerHeight - 80) scrollBy(0, 14);
+      const el = (document.elementFromPoint(m.clientX, m.clientY) as HTMLElement | null)?.closest(".cell") as HTMLElement | null;
+      clear(); over = el && el !== cell ? el : null; over?.classList.add("over");
+    };
+    g.onpointerup = () => {
+      g.onpointermove = g.onpointerup = null; cell.classList.remove("drag"); clear();
+      if (over) { const from = items.findIndex((x) => x.id === id), to = items.findIndex((x) => x.id === +over!.dataset.id!); const [it] = items.splice(from, 1); items.splice(to, 0, it); render(); }
+    };
+  });
   $("undo").onclick = () => {
     cells.clear();
     items = Array.from({ length: doc.numPages }, (_, i) => {
@@ -149,7 +165,7 @@ import Seo from "../components/Seo.astro";
     const keep = items.filter((i) => !i.del);
     if (!keep.length || !bytes) return;
     const go = $("go") as HTMLButtonElement, ts = $("to-sign") as HTMLButtonElement, tsp = $("to-stamp") as HTMLButtonElement;
-    go.disabled = ts.disabled = tsp.disabled = true; err(); $("status").textContent = "Saving...";
+    go.disabled = ts.disabled = tsp.disabled = true; err(); $("status").textContent = "Saving…";
     try {
       const src = await PDFDocument.load(bytes), out = await PDFDocument.create();
       const firstPage = src.getPage(0).getSize();

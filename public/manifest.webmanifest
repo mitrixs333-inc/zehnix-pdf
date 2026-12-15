@@ -3,6 +3,8 @@
   "name": "Zehnix-PDF",
   "short_name": "Zehnix-PDF",
   "description": "Free, private PDF tools that run on your device. Part of Zehnix Hub.",
+  "lang": "en",
+  "categories": ["productivity", "utilities"],
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

@@ -183,7 +183,7 @@ import Seo from "../components/Seo.astro";
     const t = num("mt") / 100, b = num("mb") / 100, l = num("ml") / 100, r = num("mr") / 100;
     if (l + r >= 0.95 || t + b >= 0.95) return err("Crop area is too small.");
     const go = $("go") as HTMLButtonElement, to = $("to-org") as HTMLButtonElement, ts = $("to-stamp") as HTMLButtonElement;
-    go.disabled = to.disabled = ts.disabled = true; err(); $("status").textContent = "Cropping...";
+    go.disabled = to.disabled = ts.disabled = true; err(); $("status").textContent = "Cropping…";
     try {
       const pdf = await PDFDocument.load(bytes);
       const all = ($("scope") as HTMLSelectElement).value === "all";

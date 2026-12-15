@@ -1,0 +1,1 @@
+try{var t=localStorage.getItem("zehnix-pdf-theme"),m=document.getElementById("meta-tc");if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;m.content=t==="light"?"#FFF5F5":"#0D090F"}else if(matchMedia("(prefers-color-scheme:light)").matches){m.content="#FFF5F5"}}catch(e){}

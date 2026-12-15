@@ -91,9 +91,31 @@ if (btn) btn.onclick = install;
 yes.onclick = install;
 no.onclick = () => { if (bar) bar.hidden = true; try { localStorage.setItem(KEY, String(Date.now())); } catch {} };
 
+const errEl = $("err");
+if (errEl) new MutationObserver(() => { if (errEl.textContent) errEl.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }).observe(errEl, { childList: true, characterData: true, subtree: true });
+
 // Keep active tool chip visible in horizontal toolbar
 const activeChip = document.querySelector<HTMLElement>('.chips a[aria-current="page"]');
 if (activeChip) activeChip.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
 
 // Re-sync theme when restored from browser back/forward cache
 addEventListener("pageshow", () => { try { applyTheme(localStorage.getItem(THEME_KEY)); } catch {} });
+
+// File-name preference, rename hint and toast events from tools
+const ASK = "zehnix-pdf-askname", HINT = "zehnix-pdf-rename-hint";
+const getAsk = () => { try { return localStorage.getItem(ASK) === "1"; } catch { return false; } };
+const setAsk = (v: boolean) => { try { localStorage.setItem(ASK, v ? "1" : "0"); } catch {} };
+const askBox = $("askname") as HTMLInputElement | null;
+if (askBox) { askBox.checked = getAsk(); askBox.onchange = () => setAsk(askBox.checked); }
+addEventListener("zx-toast", (e) => {
+  const d = (e as CustomEvent).detail;
+  toast(d.msg, d.label ? { label: d.label, fn: () => { $("toast")!.hidden = true; d.fn(); } } : undefined);
+  if (d.label) setTimeout(() => { const t = $("toast"); if (t) t.hidden = true; }, 15000);
+});
+addEventListener("zx-saved", (e) => {
+  const d = (e as CustomEvent).detail;
+  let seen = false; try { seen = localStorage.getItem(HINT) === "1"; } catch {}
+  if (seen || d.asked) return;
+  try { localStorage.setItem(HINT, "1"); } catch {}
+  dispatchEvent(new CustomEvent("zx-toast", { detail: { msg: `Saved as ${d.name}. Want to choose the file name next time?`, label: "Ask for name", fn: () => { setAsk(true); if (askBox) askBox.checked = true; } } }));
+});

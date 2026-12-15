@@ -52,7 +52,7 @@ import Seo from "../components/Seo.astro";
   }
   async function save(wipe: boolean) {
     if (!bytes) return;
-    err(); $("status").textContent = "Saving...";
+    err(); $("status").textContent = "Saving…";
     try {
       const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
       const info: PDFDict = (pdf as any).getInfoDict?.() ?? pdf.context.lookup(pdf.context.trailerInfo.Info, PDFDict);
