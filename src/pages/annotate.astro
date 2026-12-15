@@ -8,13 +8,13 @@ import Seo from "../components/Seo.astro";
 <Base title="Annotate PDF & Fill Forms, free and private | Zehnix-PDF" description="Fill PDF forms, add text, highlights, freehand drawings, and boxes right in your browser. Nothing is uploaded." path="/annotate">
 <main class="tool" id="main">
   <ToolHead title="Annotate & Fill" lede="Pick a tool icon above the page to fill forms, add text, highlight, or draw." />
-  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" class="app-shell" hidden>
     <div class="app-top">
       <div class="fmeta"><strong id="fname"></strong><span class="mut" id="fsize"></span></div>
       <div class="fbtns">
         <button id="reset" class="btn sm" type="button">Change</button>
-        <button id="zoom" class="btn sm" type="button">2× Zoom</button>
+        <button id="z-out" class="btn sm" type="button" aria-label="Zoom out">−</button><select id="zoom-sel" class="zoom-sel" aria-label="Zoom level"><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select><button id="z-in" class="btn sm" type="button" aria-label="Zoom in">+</button>
         <button id="go" class="btn pri sm" type="button">Save PDF</button>
       </div>
     </div>
@@ -69,7 +69,7 @@ import Seo from "../components/Seo.astro";
       <span class="mut" id="hint-txt" style="font-size:.85rem">Tap the page to place text, or tap a placed note to edit.</span>
       <div class="pg-pill">
         <button id="prev" type="button" aria-label="Previous page">←</button>
-        <span id="pnum" style="padding:0 .5rem;font-size:.85rem;font-weight:600">1 / 1</span>
+        <input id="pjump" class="pjump-in" type="number" min="1" value="1" aria-label="Jump to page" /><span id="pnum" style="padding:0 .35rem;font-size:.85rem;font-weight:600">/ 1</span>
         <button id="next" type="button" aria-label="Next page">→</button>
       </div>
     </div>
@@ -87,12 +87,7 @@ import Seo from "../components/Seo.astro";
 
     <div id="res" class="card" hidden>
       <p id="stats"></p>
-      <div class="chain">
-        <span>Next:</span>
-        <button class="btn sm" data-dest="/protect" type="button">Protect PDF</button>
-        <button class="btn sm" data-dest="/compress" type="button">Compress</button>
-        <button class="btn sm" data-dest="/studio" type="button">Open in Studio</button>
-      </div>
+<div id="chain" class="chain"></div>
     </div>
   </section>
   <Seo h="Fill PDF forms & annotate privately" p="Complete government or university PDF forms, highlight key lines, sketch notes, and save a clean PDF without uploading your document." steps={["Open your PDF.","Tap Text, Highlight, Pen, Box, or Forms in the top icon bar.","Tap Save PDF at the top right."]} faq={[["Does it work on non-fillable PDFs?","Yes. Use the Text tool to type onto any flat PDF form, and Highlight, Pen, or Box to mark up pages."],["Can I lock form fields after filling?","Yes. Open Forms and check Flatten form fields before saving."]]} />
@@ -100,7 +95,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument, PDFTextField, PDFCheckBox, PDFDropdown, PDFRadioGroup, StandardFonts, degrees, rgb } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, askText, textPng, needsImg } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, mountHandoff, askText, textPng, needsImg } from "../scripts/util";
 
   type Ann =
     | { kind: "text"; x: number; y: number; text: string; color: string; size: number }
@@ -206,7 +201,9 @@ import Seo from "../components/Seo.astro";
 
   async function renderPage() {
     if (!pj) return;
-    $("pnum").textContent = `${page} / ${numPages}`;
+    $("pnum").textContent = `/ ${numPages}`;
+    ($("pjump") as HTMLInputElement).value = String(page);
+    ($("pjump") as HTMLInputElement).max = String(numPages);
     ($("prev") as HTMLButtonElement).disabled = page <= 1;
     ($("next") as HTMLButtonElement).disabled = page >= numPages;
     const pg = await pj.getPage(page);
@@ -226,12 +223,47 @@ import Seo from "../components/Seo.astro";
     const items = getAnns(page);
     items.forEach((a, idx) => {
       if (a.kind === "highlight" || a.kind === "box") {
-        const el = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        el.setAttribute("x", String(a.x * 1000)); el.setAttribute("y", String(a.y * 1000));
-        el.setAttribute("width", String(a.w * 1000)); el.setAttribute("height", String(a.h * 1000));
-        if (a.kind === "highlight") { el.setAttribute("fill", a.color); el.setAttribute("fill-opacity", "0.35"); }
-        else { el.setAttribute("fill", "none"); el.setAttribute("stroke", a.color); el.setAttribute("stroke-width", "4"); }
-        svg.append(el);
+        const box = document.createElement("div");
+        box.className = "ann-item";
+        box.style.position = "absolute";
+        box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+        box.style.width = (a.w * 100) + "%"; box.style.height = (a.h * 100) + "%";
+        box.style.pointerEvents = "auto"; box.style.cursor = "move";
+        if (a.kind === "highlight") {
+          box.style.background = a.color; box.style.opacity = "0.38";
+        } else {
+          box.style.border = `2.5px solid ${a.color}`;
+        }
+        const del = document.createElement("button");
+        del.className = "ann-del"; del.type = "button"; del.textContent = "×";
+        del.setAttribute("aria-label", "Delete box");
+        del.onpointerdown = (ev) => ev.stopPropagation();
+        del.onclick = (ev) => { ev.stopPropagation(); items.splice(idx, 1); drawOverlay(); };
+        const rh = document.createElement("div");
+        rh.className = "mark-h"; rh.setAttribute("aria-label", "Resize");
+        box.append(del, rh);
+        let bsx = 0, bsy = 0, bx = a.x, by = a.y, bw = a.w, bh = a.h, bmode: "move" | "resize" = "move";
+        box.onpointerdown = (ev) => {
+          if (ev.target === del) return;
+          ev.stopPropagation(); box.setPointerCapture(ev.pointerId);
+          bmode = ev.target === rh ? "resize" : "move";
+          bsx = ev.clientX; bsy = ev.clientY; bx = a.x; by = a.y; bw = a.w; bh = a.h;
+          box.onpointermove = (mv) => {
+            const r = $("pv").getBoundingClientRect();
+            const dx = (mv.clientX - bsx) / r.width, dy = (mv.clientY - bsy) / r.height;
+            if (bmode === "move") {
+              a.x = Math.max(0, Math.min(1 - a.w, bx + dx));
+              a.y = Math.max(0, Math.min(1 - a.h, by + dy));
+            } else {
+              a.w = Math.max(0.02, Math.min(1 - a.x, bw + dx));
+              a.h = Math.max(0.02, Math.min(1 - a.y, bh + dy));
+            }
+            box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+            box.style.width = (a.w * 100) + "%"; box.style.height = (a.h * 100) + "%";
+          };
+          box.onpointerup = () => { box.onpointermove = null; box.onpointerup = null; };
+        };
+        layer.append(box);
       } else if (a.kind === "pen" && a.pts.length > 1) {
         const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
         pl.setAttribute("fill", "none"); pl.setAttribute("stroke", a.color);
@@ -278,9 +310,46 @@ import Seo from "../components/Seo.astro";
   }
 
   const pv = $("pv");
+  let zoomLvl = 1;
+  function setZoom(z: number) {
+    zoomLvl = Math.min(3.5, Math.max(1, Math.round(z * 100) / 100));
+    pv.style.maxWidth = zoomLvl === 1 ? "38rem" : "none";
+    pv.style.width = zoomLvl === 1 ? "100%" : (zoomLvl * 100) + "%";
+    const sel = $("zoom-sel") as HTMLSelectElement;
+    const near = ["1", "1.5", "2", "3"].reduce((x, y) => Math.abs(+y - zoomLvl) < Math.abs(+x - zoomLvl) ? y : x);
+    sel.value = Math.abs(+near - zoomLvl) < 0.15 ? near : "1";
+  }
+  $("z-in").onclick = () => setZoom(zoomLvl + 0.5);
+  $("z-out").onclick = () => setZoom(zoomLvl - 0.5);
+  $("zoom-sel").onchange = () => setZoom(+($("zoom-sel") as HTMLSelectElement).value);
+  pv.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    setZoom(zoomLvl + (e.deltaY < 0 ? 0.25 : -0.25));
+  }, { passive: false });
+  $("pjump").onchange = () => { page = Math.max(1, Math.min(numPages, Math.floor(+($("pjump") as HTMLInputElement).value || 1))); renderPage(); };
+
   let activeDrag: any = null;
+  const aPtrs = new Map<number, { x: number; y: number }>();
+  let aPinchD = 0, aPinchZ = 1, aPinchLock = false;
   pv.addEventListener("pointerdown", (e) => {
-    if ((e.target as HTMLElement).closest(".ann-item") || mode === "forms") return;
+    if ((e.target as HTMLElement).closest(".ann-item,.ann-del,.mark-h") || mode === "forms") return;
+    aPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (aPtrs.size >= 2) {
+      if (activeDrag) {
+        const list = getAnns(page);
+        const rem = activeDrag.item || activeDrag;
+        const idx = list.indexOf(rem);
+        if (idx >= 0) list.splice(idx, 1);
+        activeDrag = null; drawOverlay();
+      }
+      aPinchLock = true;
+      const pts = [...aPtrs.values()];
+      aPinchD = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      aPinchZ = zoomLvl;
+      return;
+    }
+    if (aPinchLock) return;
     const r = pv.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
@@ -306,7 +375,13 @@ import Seo from "../components/Seo.astro";
   });
 
   pv.addEventListener("pointermove", (e) => {
-    if (!activeDrag) return;
+    if (aPtrs.has(e.pointerId)) aPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (aPtrs.size >= 2) {
+      const pts = [...aPtrs.values()];
+      setZoom(aPinchZ * ((Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1) / aPinchD));
+      return;
+    }
+    if (!activeDrag || aPinchLock) return;
     const r = pv.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
@@ -319,8 +394,9 @@ import Seo from "../components/Seo.astro";
     }
     drawOverlay();
   });
-  pv.addEventListener("pointerup", () => { activeDrag = null; });
-  pv.addEventListener("pointercancel", () => { activeDrag = null; });
+  const endAPtr = (e: PointerEvent) => { aPtrs.delete(e.pointerId); if (aPtrs.size === 0) aPinchLock = false; activeDrag = null; };
+  pv.addEventListener("pointerup", endAPtr);
+  pv.addEventListener("pointercancel", endAPtr);
 
   document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) => {
     b.onclick = () => {
@@ -356,11 +432,6 @@ import Seo from "../components/Seo.astro";
 
   $("undo").onclick = () => { getAnns(page).pop(); drawOverlay(); };
   $("clr").onclick = () => { anns.set(page, []); drawOverlay(); };
-  $("zoom").onclick = () => {
-    const z = pv.classList.toggle("zoom");
-    $("zoom").textContent = z ? "1× Fit" : "2× Zoom";
-    zoomed = z; renderPage();
-  };
   $("prev").onclick = () => { if (page > 1) { page--; renderPage(); } };
   $("next").onclick = () => { if (page < numPages) { page++; renderPage(); } };
 
@@ -449,9 +520,7 @@ import Seo from "../components/Seo.astro";
   wireDrop($("drop"), $("file") as HTMLInputElement, (fs) => fs[0] && load(fs[0]));
   $("reset").onclick = () => { bytes = null; outBytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
   $("go").onclick = save;
-  document.querySelectorAll<HTMLButtonElement>("[data-dest]").forEach((b) => {
-    b.onclick = () => outBytes && handOff(outBytes as BlobPart, base + "_annotated.pdf", "application/pdf", b.dataset.dest!);
-  });
+  mountHandoff($("chain"), "/annotate", async () => outBytes ? { bytes: outBytes, name: base + "_annotated.pdf" } : null);
   takeShared().then((fs) => fs[0] && load(fs[0]));
 </script>
 </Base>

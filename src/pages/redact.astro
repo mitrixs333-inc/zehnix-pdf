@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Redact PDF online, free and private | Zehnix-PDF" description="Permanently black out sensitive text or areas in a PDF on your device. Redacted pages are flattened so nothing can be recovered." path="/redact" narrow>
 <main class="tool" id="main">
   <ToolHead title="Redact PDF" lede="Drag boxes over sensitive info. Redacted pages are flattened so hidden text cannot be recovered." />
-  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
     <div class="ws">
@@ -17,11 +17,11 @@ import Seo from "../components/Seo.astro";
           <div class="row" style="justify-content:space-between;margin:0">
             <span class="row" style="margin:0">
               <button id="prev" class="btn sm" type="button">Previous</button>
-              <span id="pg"></span>
+              <input id="pjump" class="pjump-in" type="number" min="1" value="1" aria-label="Jump to page" /><span id="pg"></span>
               <button id="next" class="btn sm" type="button">Next</button>
             </span>
             <span class="row" style="margin:0">
-              <button id="zoom" class="btn sm" type="button" aria-pressed="false">Zoom 2×</button>
+              <button id="z-out" class="btn sm" type="button" aria-label="Zoom out">−</button><select id="zoom-sel" class="zoom-sel" aria-label="Zoom level"><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select><button id="z-in" class="btn sm" type="button" aria-label="Zoom in">+</button>
               <button id="undo" class="btn sm" type="button">Undo</button>
               <button id="clr" class="btn sm" type="button">Clear page</button>
             </span>
@@ -40,10 +40,14 @@ import Seo from "../components/Seo.astro";
         <div class="card sub">
           <b>Redaction style</b>
           <label class="field">Fill color
-            <select id="col">
-              <option value="#000000" selected>Solid Black</option>
-              <option value="#ffffff">Solid White</option>
-            </select>
+            <div class="col-row">
+              <select id="col">
+                <option value="#ffffff" selected>Solid White</option>
+                <option value="#000000">Solid Black</option>
+                <option value="custom">Custom color</option>
+              </select>
+              <input id="col-pick" class="col-pick" type="color" value="#dc2626" aria-label="Pick custom redaction color" title="Custom color" />
+            </div>
           </label>
           <p class="note" style="margin:0">Only pages with redactions are rasterized (200 DPI) so covered text is permanently destroyed. Untouched pages stay crisp vector.</p>
         </div>
@@ -53,11 +57,7 @@ import Seo from "../components/Seo.astro";
           <progress id="bar" max="1" value="0" hidden></progress>
           <p id="status" role="status" aria-live="polite"></p>
           <button id="go" class="btn pri" type="button">Save redacted PDF</button>
-          <div class="chain">
-            <span>Next:</span>
-            <button id="to-comp" class="btn sm" type="button">Save &amp; compress</button>
-            <button id="to-sign" class="btn sm" type="button">Save &amp; sign</button>
-          </div>
+<div id="chain" class="chain"></div>
         </div>
       </aside>
     </div>
@@ -67,14 +67,15 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop, yieldUI } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop, yieldUI, scrollToTool, mountHandoff } from "../scripts/util";
 
   const MAX = cap(100);
   type Box = { x: number; y: number; w: number; h: number; col: string };
   let bytes: ArrayBuffer | null = null, doc: any = null, base = "document", cur = 1, n = 1;
   const map = new Map<number, Box[]>();
   const err = (m = "") => ($("err").textContent = m);
-  const col = () => ($("col") as HTMLSelectElement).value;
+  const col = () => { const v = ($("col") as HTMLSelectElement).value; return v === "custom" ? ($("col-pick") as HTMLInputElement).value : v; };
+  $("col-pick").addEventListener("input", () => { ($("col") as HTMLSelectElement).value = "custom"; });
 
   function totalBoxes() {
     let t = 0;
@@ -86,8 +87,7 @@ import Seo from "../components/Seo.astro";
     const t = totalBoxes(), pCount = [...map.values()].filter((b) => b.length > 0).length;
     $("sum").textContent = t ? `${t} redaction${t === 1 ? "" : "s"} across ${pCount} page${pCount === 1 ? "" : "s"}` : "Drag on the page to mark areas to redact.";
     ($("go") as HTMLButtonElement).disabled = !t;
-    ($("to-comp") as HTMLButtonElement).disabled = !t;
-    ($("to-sign") as HTMLButtonElement).disabled = !t;
+    
   }
 
   function renderBoxes() {
@@ -103,12 +103,13 @@ import Seo from "../components/Seo.astro";
       el.style.width = b.w * 100 + "%";
       el.style.height = b.h * 100 + "%";
       el.style.background = b.col;
-      el.onclick = (e) => {
-        e.stopPropagation();
-        bs.splice(idx, 1);
-        renderBoxes();
-        updateSum();
-      };
+      el.style.border = "1px solid var(--acc)";
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "ann-del"; del.textContent = "×";
+      del.setAttribute("aria-label", "Remove redaction");
+      del.onpointerdown = (e) => e.stopPropagation();
+      del.onclick = (e) => { e.stopPropagation(); bs.splice(idx, 1); renderBoxes(); updateSum(); };
+      el.append(del);
       wrap.append(el);
     });
   }
@@ -122,17 +123,51 @@ import Seo from "../components/Seo.astro";
     c.width = vp.width; c.height = vp.height;
     await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
     page.cleanup();
-    $("pg").textContent = `Page ${cur} of ${n}`;
+    $("pg").textContent = `of ${n}`;
+    ($("pjump") as HTMLInputElement).value = String(cur);
+    ($("pjump") as HTMLInputElement).max = String(n);
     ($("prev") as HTMLButtonElement).disabled = cur <= 1;
     ($("next") as HTMLButtonElement).disabled = cur >= n;
     renderBoxes();
   }
 
-  // Drag-to-draw redaction box
+  // Zoom (PC controls + Ctrl+wheel + 2-finger pinch)
+  let zoomLvl = 1;
+  const pvEl = $("pv");
+  function setZoom(z: number) {
+    zoomLvl = Math.min(3.5, Math.max(1, Math.round(z * 100) / 100));
+    pvEl.style.maxWidth = zoomLvl === 1 ? "38rem" : "none";
+    pvEl.style.width = zoomLvl === 1 ? "100%" : (zoomLvl * 100) + "%";
+    const sel = $("zoom-sel") as HTMLSelectElement;
+    const near = ["1", "1.5", "2", "3"].reduce((a, b) => Math.abs(+b - zoomLvl) < Math.abs(+a - zoomLvl) ? b : a);
+    sel.value = Math.abs(+near - zoomLvl) < 0.15 ? near : "1";
+  }
+  $("z-in").onclick = () => setZoom(zoomLvl + 0.5);
+  $("z-out").onclick = () => setZoom(zoomLvl - 0.5);
+  $("zoom-sel").onchange = () => setZoom(+($("zoom-sel") as HTMLSelectElement).value);
+  pvEl.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    setZoom(zoomLvl + (e.deltaY < 0 ? 0.25 : -0.25));
+  }, { passive: false });
+
+  // Drag-to-draw redaction box + 2-finger pinch-zoom guard
   let dragStart: { x: number; y: number; el: HTMLDivElement } | null = null;
+  const ptrs = new Map<number, { x: number; y: number }>();
+  let pinchDist = 0, pinchZoom = 1, pinchLock = false;
   const boxesEl = $("boxes");
   boxesEl.onpointerdown = (e) => {
-    if ((e.target as HTMLElement).classList.contains("red-box")) return;
+    if ((e.target as HTMLElement).closest(".red-box,.ann-del")) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size >= 2) {
+      if (dragStart) { dragStart.el.remove(); dragStart = null; }
+      pinchLock = true;
+      const pts = [...ptrs.values()];
+      pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      pinchZoom = zoomLvl;
+      return;
+    }
+    if (pinchLock) return;
     e.preventDefault();
     boxesEl.setPointerCapture(e.pointerId);
     const r = boxesEl.getBoundingClientRect();
@@ -149,7 +184,14 @@ import Seo from "../components/Seo.astro";
     dragStart = { x, y, el };
   };
   boxesEl.onpointermove = (e) => {
-    if (!dragStart) return;
+    if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (ptrs.size >= 2) {
+      const pts = [...ptrs.values()];
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      setZoom(pinchZoom * (d / pinchDist));
+      return;
+    }
+    if (!dragStart || pinchLock) return;
     const r = boxesEl.getBoundingClientRect();
     const cx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const cy = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
@@ -161,6 +203,8 @@ import Seo from "../components/Seo.astro";
     dragStart.el.style.height = h * 100 + "%";
   };
   const endDrag = (e: PointerEvent) => {
+    ptrs.delete(e.pointerId);
+    if (ptrs.size === 0) pinchLock = false;
     if (!dragStart) return;
     const r = boxesEl.getBoundingClientRect();
     const cx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
@@ -184,10 +228,7 @@ import Seo from "../components/Seo.astro";
   $("clr").onclick = () => { map.delete(cur); renderBoxes(); updateSum(); };
   $("prev").onclick = () => showPage(cur - 1);
   $("next").onclick = () => showPage(cur + 1);
-  $("zoom").onclick = () => {
-    const z = $("pv").classList.toggle("zoom");
-    $("zoom").setAttribute("aria-pressed", String(z));
-  };
+  $("pjump").onchange = () => { showPage(Math.floor(+($("pjump") as HTMLInputElement).value || 1)); };
 
   async function load(f: File) {
     err();
@@ -200,13 +241,14 @@ import Seo from "../components/Seo.astro";
     $("drop").hidden = true; $("tool").hidden = false;
     await showPage(1);
     updateSum();
+    scrollToTool();
   }
 
-  async function run(next?: string) {
-    if (!bytes || !doc || !totalBoxes()) return;
-    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement, ts = $("to-sign") as HTMLButtonElement;
+  async function run(retBytes = false): Promise<Uint8Array | null> {
+    if (!bytes || !doc || !totalBoxes()) return null;
+    const go = $("go") as HTMLButtonElement;
     const bar = $("bar") as HTMLProgressElement;
-    go.disabled = tc.disabled = ts.disabled = true; bar.hidden = false; err();
+    go.disabled = true; bar.hidden = false; err();
     try {
       const src = await PDFDocument.load(bytes);
       const out = await PDFDocument.create();
@@ -245,12 +287,13 @@ import Seo from "../components/Seo.astro";
       $("status").textContent = "Saving…";
       const resBytes = await out.save();
       const outName = base + "_redacted.pdf";
-      if (next) return await handOff(resBytes as BlobPart, outName, "application/pdf", next);
+      if (retBytes) return resBytes;
       const saved = await download(resBytes as BlobPart, outName, "application/pdf");
+      return resBytes;
       $("status").textContent = saved ? `Done (${fmt(resBytes.length)}).` : "";
     } catch (e: any) {
       $("status").textContent = "";
-      err(e?.message || "Could not redact this PDF.");
+      err(e?.message || "Could not redact this PDF."); return null;
     } finally {
       bar.hidden = true;
       updateSum();
@@ -261,8 +304,7 @@ import Seo from "../components/Seo.astro";
   wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
   $("reset").onclick = () => { doc?.destroy(); doc = null; bytes = null; map.clear(); $("tool").hidden = true; $("drop").hidden = false; err(); };
   $("go").onclick = () => run();
-  $("to-comp").onclick = () => run("/compress");
-  $("to-sign").onclick = () => run("/sign");
+  mountHandoff($("chain"), "/redact", async () => { const b = await run(true); return b ? { bytes: b, name: base + "_redacted.pdf" } : null; });
   takeShared().then((fs) => fs[0] && load(fs[0]));
 </script>
 </Base>

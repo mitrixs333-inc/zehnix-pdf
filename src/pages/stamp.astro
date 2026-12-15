@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Add page numbers and watermark to a PDF | Zehnix-PDF" description="Number the pages of a PDF or add a text or image watermark with live preview in your browser. Nothing is uploaded." path="/stamp" narrow>
 <main class="tool" id="main">
   <ToolHead title="Page numbers and watermark" lede="Number pages or stamp a text or logo watermark with live preview." />
-  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
 
@@ -19,7 +19,7 @@ import Seo from "../components/Seo.astro";
         <b>Live preview</b>
         <span class="row" style="margin:0">
           <button id="prev" class="btn sm" type="button">Previous</button>
-          <span id="pg"></span>
+          <input id="pjump" class="pjump-in" type="number" min="1" value="1" aria-label="Jump to page" /><span id="pg"></span>
           <button id="next" class="btn sm" type="button">Next</button>
         </span>
       </div>
@@ -99,6 +99,7 @@ import Seo from "../components/Seo.astro";
     <div class="actions">
       <p id="status" role="status" aria-live="polite"></p>
       <button id="go" class="btn pri" type="button">Save PDF</button>
+      <div id="chain" class="chain" hidden></div>
     </div>
       </aside>
     </div>
@@ -108,7 +109,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument, StandardFonts, rgb, degrees } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, needsImg, textPng } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, needsImg, textPng, scrollToTool, mountHandoff } from "../scripts/util";
 
   const MAX = cap(100);
   const PREFS_KEY = "zehnix-pdf-stamp-prefs";
@@ -186,7 +187,9 @@ import Seo from "../components/Seo.astro";
     const c = $("view") as HTMLCanvasElement, ov = $("overlay") as HTMLCanvasElement;
     c.width = ov.width = vp.width; c.height = ov.height = vp.height;
     await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise; page.cleanup();
-    $("pg").textContent = `Page ${cur} of ${n}`;
+    $("pg").textContent = `of ${n}`;
+    ($("pjump") as HTMLInputElement).value = String(cur);
+    ($("pjump") as HTMLInputElement).max = String(n);
     ($("prev") as HTMLButtonElement).disabled = cur === 1;
     ($("next") as HTMLButtonElement).disabled = cur === n;
     drawOverlay();
@@ -215,11 +218,11 @@ import Seo from "../components/Seo.astro";
         : lay === "br" ? [[W * 0.8, H * 0.86]]
         : [[W * 0.5, H * 0.5]];
 
-      if (wmMode === "text" && !wmImg) {
+      if (wmMode === "text") {
         const txt = v("wmt").trim();
         if (txt) {
           const fSize = Math.max(14, W * szPct * 0.22 * (lay === "tile" ? 0.55 : 1));
-          x.font = `700 ${fSize}px Helvetica, Arial, sans-serif`;
+          x.font = needsImg(txt) ? `700 ${fSize}px "Noto Nastaliq Urdu","Noto Naskh Arabic",Tahoma,sans-serif` : `700 ${fSize}px Helvetica, Arial, sans-serif`;
           x.fillStyle = COLORS[v("wmc")][3];
           x.textAlign = "center"; x.textBaseline = "middle";
           for (const [cx, cy] of pts) {
@@ -241,7 +244,9 @@ import Seo from "../components/Seo.astro";
       const start = Math.max(1, Math.floor(+v("start") || 1));
       const num = start + (cur - 1 - skipOffset);
       const total = start + (n - 1 - skipOffset);
-      const f = v("fmt"), txt = f === "of" ? `Page ${num} of ${total}` : f === "pn" ? `Page ${num}` : String(num);
+      const f = v("fmt"), pre = v("prefix").trim();
+      const numStr = pre ? pre + String(num).padStart(3, "0") : String(num);
+      const txt = f === "of" ? `${pre ? pre + " " : "Page "}${num} of ${total}` : f === "pn" ? `${pre ? pre + " " : "Page "}${num}` : numStr;
       const scale = W / 595; // match ~A4 width scaling
       const mrg = +v("margin") * scale, pos = v("pos");
       x.save();
@@ -262,6 +267,7 @@ import Seo from "../components/Seo.astro";
   });
   $("prev").onclick = () => { if (cur > 1) { cur--; showPage(); } };
   $("next").onclick = () => { if (cur < n) { cur++; showPage(); } };
+  $("pjump").onchange = () => { const p = Math.max(1, Math.min(n, Math.floor(+($("pjump") as HTMLInputElement).value || 1))); if (p !== cur) { cur = p; showPage(); } else ($("pjump") as HTMLInputElement).value = String(cur); };
 
   // Restore saved preferences
   try {
@@ -282,17 +288,19 @@ import Seo from "../components/Seo.astro";
     catch (e: any) { return err(e?.name === "PasswordException" ? "This PDF is password-protected. Remove the password first." : "That does not look like a valid PDF."); }
     base = baseName(f); n = doc.numPages; cur = 1;
     $("fname").textContent = f.name; $("pages").textContent = String(n);
-    $("drop").hidden = true; $("tool").hidden = false; showPage();
+    $("drop").hidden = true; $("tool").hidden = false; $("chain").hidden = false;
+    mountHandoff($("chain"), "/stamp", async () => { const b = await buildPdf(); return b ? { bytes: b, name: base + "_stamped.pdf" } : null; });
+    await showPage();
+    scrollToTool();
   }
 
-  async function run() {
+  async function buildPdf(): Promise<Uint8Array | null> {
     err();
     const pn = on("pn"), wt = v("wmt").trim();
-    if (!pn && wmMode === "none") return err("Turn on page numbers or a watermark.");
-    if (wmMode === "text" && !wt) return err("Enter the watermark text.");
-    if (wmMode === "img" && !wmCanvas) return err("Choose a watermark image first.");
-    if (!bytes) return;
-    const go = $("go") as HTMLButtonElement; go.disabled = true; $("status").textContent = "Working…";
+    if (!pn && wmMode === "none") { err("Turn on page numbers or a watermark."); return null; }
+    if (wmMode === "text" && !wt) { err("Enter the watermark text."); return null; }
+    if (wmMode === "img" && !wmCanvas) { err("Choose a watermark image first."); return null; }
+    if (!bytes) return null;
     try {
       const pdf = await PDFDocument.load(bytes), font = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
       let wmImg: any = null;
@@ -324,13 +332,13 @@ import Seo from "../components/Seo.astro";
 
           for (const [vx, vy] of pts) {
             const { x: cx, y: cy } = toPageCoords(vx, vy, W, H, rot);
-            if (wmMode === "text") {
+            if (wmImg) {
+              const iw = visW * szPct * (lay === "tile" ? 0.55 : 1), ih = (iw * wmImg.height) / wmImg.width;
+              pg.drawImage(wmImg, { x: cx - (iw / 2) * c + (ih / 2) * s, y: cy - (iw / 2) * s - (ih / 2) * c, width: iw, height: ih, opacity: op, rotate: degrees(totalAng) });
+            } else if (wmMode === "text") {
               const size = Math.max(12, visW * szPct * 0.22 * (lay === "tile" ? 0.55 : 1));
               const tw = bold.widthOfTextAtSize(wt, size);
               pg.drawText(wt, { x: cx - (tw / 2) * c + 0.35 * size * s, y: cy - (tw / 2) * s - 0.35 * size * c, size, font: bold, color: rgb(cr, cg, cb), opacity: op, rotate: degrees(totalAng) });
-            } else if (wmImg) {
-              const iw = visW * szPct * (lay === "tile" ? 0.55 : 1), ih = (iw * wmImg.height) / wmImg.width;
-              pg.drawImage(wmImg, { x: cx - (iw / 2) * c + (ih / 2) * s, y: cy - (iw / 2) * s - (ih / 2) * c, width: iw, height: ih, opacity: op, rotate: degrees(totalAng) });
             }
           }
         }
@@ -347,11 +355,17 @@ import Seo from "../components/Seo.astro";
         }
       });
 
-      const out = await pdf.save();
+      return await pdf.save();
+    } catch { err("Could not edit this PDF. It may be damaged or encrypted."); return null; }
+  }
+  async function run() {
+    const go = $("go") as HTMLButtonElement; go.disabled = true; $("status").textContent = "Working…";
+    const out = await buildPdf();
+    if (out) {
       const saved = await download(out as BlobPart, base + "_stamped.pdf", "application/pdf");
       $("status").textContent = saved ? `Done. Saved (${fmt(out.length)}).` : "";
-    } catch { $("status").textContent = ""; err("Could not edit this PDF. It may be damaged or encrypted."); }
-    finally { go.disabled = false; }
+    } else $("status").textContent = "";
+    go.disabled = false;
   }
 
   const input = $("file") as HTMLInputElement;

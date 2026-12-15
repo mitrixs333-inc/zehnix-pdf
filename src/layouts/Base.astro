@@ -1,11 +1,27 @@
 ---
 interface Props { title: string; description: string; path?: string; tools?: boolean; narrow?: boolean }
-import { core, more } from "../data/tools";
+import { core, coreMeta, more, moreMeta } from "../data/tools";
 const { title, description, path = "/", tools = true, narrow = false } = Astro.props;
 const indexable = import.meta.env.PUBLIC_INDEXABLE === "true";
 const site = import.meta.env.PUBLIC_SITE_URL ?? "";
 const nav = [...core, ...more.map((t) => t.slice(0, 3))];
 const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/";
+
+const quickHrefs = ["/studio", "/split", "/merge", "/compress", "/images-to-pdf"];
+const quickNav = quickHrefs.map((h) => nav.find((n) => n[0] === h)!).filter(Boolean);
+const activeItem = nav.find((n) => n[0] === here);
+if (activeItem && !quickHrefs.includes(activeItem[0])) quickNav.push(activeItem);
+
+const allTools = [
+  ...core.map(([href, label, icon]) => ({ href, label, icon, cat: coreMeta[href]?.cat || "organize" })),
+  ...more.map(([href, label, icon]) => ({ href, label, icon, cat: moreMeta[href]?.cat || "edit" })),
+];
+const groups = [
+  { id: "edit", title: "Edit & Sign" },
+  { id: "organize", title: "Organize & Pages" },
+  { id: "convert", title: "Convert & Size" },
+  { id: "security", title: "Security & Privacy" },
+];
 ---
 <!doctype html>
 <html lang="en">
@@ -30,25 +46,49 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
   <meta name="twitter:card" content="summary_large_image" />
   <style is:global>
     :root{
-      --ink:#0D090F;--ink2:#15101A;--ink3:#1E1726;--line:rgb(255 255 255/.1);--line2:rgb(255 255 255/.2);
-      --tx:#F8F5FA;--mut:#B6ACC2;--dim:#8D829B;--paper:#FFF5F5;--paper-ink:#140B1A;
-      --acc:#DC2626;--acc-hi:#EF4444;--acc-ink:#FFFFFF;--acc-ic:#F87171;--bad:#FCA5A5;
+      /* 1. Primitive Tokens */
+      --p-crimson-600:#DC2626;--p-crimson-500:#EF4444;--p-crimson-700:#B91C1C;--p-crimson-400:#F87171;--p-crimson-200:#FCA5A5;
+      --p-obsidian-950:#0D090F;--p-obsidian-900:#15101A;--p-obsidian-800:#1E1726;
+      --p-rose-50:#FFF5F5;--p-rose-100:#F9EBEB;--p-rose-200:#F2DCDC;
+      --p-paper-fig:#F3DADA;--p-paper-ln:#D4BCBC;--p-paper-lx:#C7A5A5;
+
+      /* 2. Semantic Tokens */
+      --ink:var(--p-obsidian-950);--ink2:var(--p-obsidian-900);--ink3:var(--p-obsidian-800);
+      --line:rgb(255 255 255/.1);--line2:rgb(255 255 255/.2);
+      --tx:#F8F5FA;--mut:#B6ACC2;--dim:#8D829B;--paper:var(--p-rose-50);--paper-ink:#140B1A;
+      --paper-fig:var(--p-paper-fig);--paper-ln:var(--p-paper-ln);--paper-lx:var(--p-paper-lx);
+      --acc:var(--p-crimson-600);--acc-hi:var(--p-crimson-500);--acc-ink:#FFFFFF;--acc-ic:var(--p-crimson-400);--bad:var(--p-crimson-200);
       --r1:10px;--r2:18px;--ease:cubic-bezier(.23,1,.32,1);color-scheme:dark light;
       --ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
-      --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",ui-serif,Georgia,serif
+      --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",ui-serif,Georgia,serif;
+
+      /* 3. Component Tokens */
+      --card-bg:var(--ink2);--card-border:var(--line);--card-radius:var(--r2);
+      --dlg-bg:var(--ink2);--dlg-border:var(--acc);--dlg-backdrop:rgb(0 0 0/.72);
+      --focus-ring:3px solid var(--acc-ic);--btn-radius:var(--r1);
     }
     @media (prefers-color-scheme:light){
       :root:not([data-theme="dark"]){
-        --ink:#FFF5F5;--ink2:#F9EBEB;--ink3:#F2DCDC;--line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
-        --tx:#140B1A;--mut:#5A4A63;--dim:#66546F;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C
+        --ink:var(--p-rose-50);--ink2:var(--p-rose-100);--ink3:var(--p-rose-200);
+        --line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
+        --tx:#140B1A;--mut:#5A4A63;--dim:#66546F;
+        --acc:var(--p-crimson-600);--acc-hi:var(--p-crimson-700);--acc-ink:#FFFFFF;--acc-ic:var(--p-crimson-700);--bad:var(--p-crimson-700)
       }
     }
     html[data-theme="light"]{
-      --ink:#FFF5F5;--ink2:#F9EBEB;--ink3:#F2DCDC;--line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
-      --tx:#140B1A;--mut:#5A4A63;--dim:#66546F;--acc:#DC2626;--acc-hi:#B91C1C;--acc-ink:#FFFFFF;--acc-ic:#B91C1C;--bad:#B91C1C;
+      --ink:var(--p-rose-50);--ink2:var(--p-rose-100);--ink3:var(--p-rose-200);
+      --line:rgb(20 11 26/.1);--line2:rgb(20 11 26/.2);
+      --tx:#140B1A;--mut:#5A4A63;--dim:#66546F;
+      --acc:var(--p-crimson-600);--acc-hi:var(--p-crimson-700);--acc-ink:#FFFFFF;--acc-ic:var(--p-crimson-700);--bad:var(--p-crimson-700);
       color-scheme:light
     }
-    html[data-theme="dark"]{color-scheme:dark}
+    html[data-theme="dark"]{
+      --ink:var(--p-obsidian-950);--ink2:var(--p-obsidian-900);--ink3:var(--p-obsidian-800);
+      --line:rgb(255 255 255/.1);--line2:rgb(255 255 255/.2);
+      --tx:#F8F5FA;--mut:#B6ACC2;--dim:#8D829B;
+      --acc:var(--p-crimson-600);--acc-hi:var(--p-crimson-500);--acc-ink:#FFFFFF;--acc-ic:var(--p-crimson-400);--bad:var(--p-crimson-200);
+      color-scheme:dark
+    }
     .logo-light{display:none}.logo-dark{display:block}
     @media (prefers-color-scheme:light){
       html:not([data-theme="dark"]) .logo-light{display:block}
@@ -65,13 +105,13 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     ::selection{background:var(--acc);color:var(--acc-ink)}
     a{color:inherit}h1,h2,h3{text-wrap:balance;margin:0}p{text-wrap:pretty}
     [hidden]{display:none!important}
-    :focus-visible{outline:3px solid var(--acc-ic);outline-offset:3px}
+    :focus-visible{outline:var(--focus-ring);outline-offset:3px}
     .wrap{width:100%;max-width:72rem;margin-inline:auto;padding-inline:max(1rem,env(safe-area-inset-left),env(safe-area-inset-right))}
     .wrap.narrow{max-width:48rem}
-    .skip{position:absolute;left:1rem;top:-4rem;z-index:1000;background:var(--acc);color:var(--acc-ink);padding:.7rem 1rem;border-radius:var(--r1);font-weight:700}
+    .skip{position:absolute;left:1rem;top:-4rem;z-index:1000;background:var(--acc);color:var(--acc-ink);padding:.7rem 1rem;border-radius:var(--btn-radius);font-weight:700}
     .skip:focus{top:max(1rem,env(safe-area-inset-top))}
     .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    .btn{min-height:48px;padding:0 1.25rem;border-radius:var(--r1);border:1px solid var(--line2);background:var(--ink3);color:var(--tx);font:600 1rem var(--ui);display:inline-flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;text-decoration:none;touch-action:manipulation;transition:transform 120ms var(--ease),border-color 150ms,background-color 150ms}
+    .btn{min-height:48px;padding:0 1.25rem;border-radius:var(--btn-radius);border:1px solid var(--line2);background:var(--ink3);color:var(--tx);font:600 1rem var(--ui);display:inline-flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;text-decoration:none;touch-action:manipulation;transition:transform 120ms var(--ease),border-color 150ms,background-color 150ms}
     .btn:active{transform:scale(.97)}
     .btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
     .btn.pri:focus-visible{outline-color:var(--tx)}
@@ -82,19 +122,31 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     .ic{width:1.25rem;height:1.25rem;flex:none}
     .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;min-height:3.5rem;gap:.35rem;padding-top:max(.25rem,env(safe-area-inset-top));padding-bottom:.25rem}
     .logo{display:inline-flex;align-items:center;text-decoration:none;min-height:40px;min-width:0;flex:0 1 auto}
-    .logo img{height:32px;width:auto;max-width:45vw;object-fit:contain}
+    .logo img{height:32px;width:auto;max-width:44vw;object-fit:contain}
     @media (min-width:38rem){.top{min-height:4.25rem;gap:.75rem}.logo img{height:40px;max-width:none}}
-    .top-r{display:flex;gap:.25rem;align-items:center;flex-wrap:nowrap;justify-content:flex-end;min-width:0;flex:0 0 auto}
-    .hlink{text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:.25rem;padding-inline:.3rem;font-size:.8125rem;color:var(--mut);white-space:nowrap}
-    @media (min-width:38rem){.top-r{gap:.45rem}.hlink{min-height:44px;font-size:.9375rem;padding-inline:.5rem}}
-    @media (max-width:37.99rem){.hlink span{display:none}}
-    .hlink img{width:20px;height:20px;flex:none}
-    @media (hover:hover) and (pointer:fine){.hlink:hover{color:var(--tx)}}
-    .chips ul{display:flex;gap:.5rem;list-style:none;margin:0 0 1rem;padding:.15rem .75rem;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 1rem,#000 calc(100% - 1rem),transparent 100%);mask-image:linear-gradient(to right,transparent 0,#000 1rem,#000 calc(100% - 1rem),transparent 100%)}
+    .top-r{display:flex;gap:.3rem;align-items:center;flex-wrap:nowrap;justify-content:flex-end;min-width:0;flex:0 0 auto}
+    .hlink{text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:.3rem;padding-inline:.5rem;font-size:.75rem;color:var(--mut);white-space:nowrap;border:1px solid var(--line);border-radius:999px;transition:border-color 150ms,color 150ms}
+    @media (min-width:38rem){.top-r{gap:.45rem}.hlink{min-height:44px;font-size:.9375rem;padding-inline:.7rem}}
+    .hlink img{width:18px;height:18px;flex:none}
+    @media (min-width:38rem){.hlink img{width:20px;height:20px}}
+    @media (hover:hover) and (pointer:fine){.hlink:hover{color:var(--tx);border-color:var(--line2)}}
+    .chips ul{display:flex;gap:.45rem;list-style:none;margin:0 0 1rem;padding:.15rem 0;overflow-x:auto;scrollbar-width:none;align-items:center}
     .chips ul::-webkit-scrollbar{display:none}
-    .chips a{min-height:44px;display:inline-flex;align-items:center;gap:.5rem;padding:0 1rem;border:1px solid var(--line);border-radius:999px;text-decoration:none;white-space:nowrap;font-weight:600;font-size:.9375rem;color:var(--mut);transition:border-color 150ms,color 150ms}
+    .chips a,.chips button.chip-more{min-height:44px;display:inline-flex;align-items:center;gap:.45rem;padding:0 .9rem;border:1px solid var(--line);border-radius:999px;text-decoration:none;white-space:nowrap;font-weight:600;font-size:.9rem;color:var(--mut);background:transparent;font-family:inherit;cursor:pointer;transition:border-color 150ms,color 150ms}
     .chips a[aria-current]{background:var(--tx);color:var(--ink);border-color:var(--tx)}
-    @media (hover:hover) and (pointer:fine){.chips a:not([aria-current]):hover{color:var(--tx);border-color:var(--line2)}}
+    .chips button.chip-more{border-color:var(--line2);color:var(--tx);background:var(--ink2)}
+    @media (hover:hover) and (pointer:fine){.chips a:not([aria-current]):hover,.chips button.chip-more:hover{color:var(--tx);border-color:var(--acc-ic)}}
+    .all-dlg{border:1px solid var(--dlg-border);border-radius:var(--card-radius);background:var(--dlg-bg);color:var(--tx);padding:1.25rem;width:min(94vw,42rem);max-height:90dvh;overflow-y:auto;margin:auto}
+    .all-dlg::backdrop{background:var(--dlg-backdrop);backdrop-filter:blur(4px)}
+    .all-dlg-h{display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:1rem}
+    .all-dlg-h h2{font:600 1.35rem/1.15 var(--serif);margin:0}
+    .all-grp{margin-top:1rem}.all-grp h3{font:700 .8rem/1 var(--ui);text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:0 0 .5rem}
+    .all-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:.45rem}
+    .all-grid a{display:flex;align-items:center;gap:.5rem;min-height:44px;padding:.45rem .75rem;border-radius:var(--r1);border:1px solid var(--line);background:var(--ink3);text-decoration:none;font:600 .875rem var(--ui);color:var(--tx)}
+    .all-grid a[aria-current]{border-color:var(--acc);background:var(--acc);color:var(--acc-ink)}
+    .all-grid a .ic{width:1.1rem;height:1.1rem;color:var(--acc-ic)}
+    .all-grid a[aria-current] .ic{color:var(--acc-ink)}
+    @media (hover:hover) and (pointer:fine){.all-grid a:not([aria-current]):hover{border-color:var(--acc-ic)}}
     .foot{margin-top:5rem;border-top:1px solid var(--line);padding:2rem 0 calc(2rem + env(safe-area-inset-bottom));color:var(--mut)}
     .foot ul{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;list-style:none;padding:0;margin:1rem 0 0}
     .foot li a{display:inline-flex;min-height:44px;align-items:center}
@@ -128,40 +180,66 @@ const here = Astro.url.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/"
     <symbol id="i-redact" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7 9h10M7 13h6" stroke-width="2.5"/><path d="M7 17h10"/></symbol>
     <symbol id="i-studio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 9h5M13 13h4M13 17h3"/></symbol>
     <symbol id="i-annotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></symbol>
-    <symbol id="i-ocr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h2M20 7V5a2 2 0 0 0-2-2h-2M4 17v2a2 2 0 0 0 2 2h2M20 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 9h10M7 12h7M7 15h9"/></symbol>
     <symbol id="i-protect" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/><rect x="9.5" y="11" width="5" height="4" rx="1"/><path d="M10.5 11v-1.2a1.5 1.5 0 0 1 3 0V11"/></symbol>
     <symbol id="i-crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
     <symbol id="i-theme" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
   <header class:list={["top","wrap",{ narrow }]}>
-    <a class="logo" href="/" aria-label="Zehnix-PDF home">
+    <a class="logo" href="/" aria-label="Zehnix-PDF home" translate="no">
       <img class="logo-dark" src="/logos/logo-horizontal-transparent-dark.svg" width="152" height="42" alt="Zehnix-PDF" />
       <img class="logo-light" src="/logos/logo-horizontal-transparent-light.svg" width="152" height="42" alt="Zehnix-PDF" />
     </a>
     <span class="top-r">
-      <a class="hlink" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" title="Zehnix Hub" aria-label="Zehnix Hub">
+      <a class="hlink" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" title="Zehnix Hub" aria-label="Zehnix Hub" translate="no">
         <img class="logo-dark" src="/logos/zehnix-hub-dark.svg" width="20" height="20" alt="" />
         <img class="logo-light" src="/logos/zehnix-hub-light.svg" width="20" height="20" alt="" />
         <span>Hub</span>
       </a>
       {!tools && <a class="hlink" href="/#tools">Tools</a>}
-      <button id="theme-btn" class="btn sm" type="button" aria-label="Toggle light or dark theme"><svg class="ic" aria-hidden="true"><use href="#i-theme" /></svg></button>
+      <button id="theme-btn" class="btn sm" type="button" aria-pressed="false" aria-label="Toggle light or dark theme"><svg class="ic" aria-hidden="true"><use href="#i-theme" /></svg></button>
       <button id="install" class="btn sm" type="button" hidden>Install</button>
     </span>
   </header>
   {tools && (
-    <nav class:list={["chips","wrap",{ narrow }]} aria-label="Tools"><ul>
-      {nav.map(([href, label, icon]) => (
-        <li><a href={href} aria-current={here === href ? "page" : undefined}><svg class="ic" aria-hidden="true"><use href={"#" + icon} /></svg>{label}</a></li>
-      ))}
-    </ul></nav>
+    <>
+      <nav class:list={["chips","wrap",{ narrow }]} aria-label="Tools"><ul>
+        {quickNav.map(([href, label, icon]) => (
+          <li><a href={href} aria-current={here === href ? "page" : undefined}><svg class="ic" aria-hidden="true"><use href={"#" + icon} /></svg>{label}</a></li>
+        ))}
+        <li><button id="all-tools-btn" class="chip-more" type="button" aria-haspopup="dialog">All {allTools.length} tools ▾</button></li>
+      </ul></nav>
+      <dialog id="all-tools-dlg" class="all-dlg" aria-labelledby="all-tools-title">
+        <div class="all-dlg-h">
+          <h2 id="all-tools-title">All PDF Tools</h2>
+          <button id="all-tools-close" class="btn sm" type="button" aria-label="Close">✕</button>
+        </div>
+        {groups.map((g) => (
+          <div class="all-grp">
+            <h3>{g.title}</h3>
+            <div class="all-grid">
+              {allTools.filter((t) => t.cat === g.id).map((t) => (
+                <a href={t.href} aria-current={here === t.href ? "page" : undefined}><svg class="ic" aria-hidden="true"><use href={"#" + t.icon} /></svg>{t.label}</a>
+              ))}
+            </div>
+          </div>
+        ))}
+      </dialog>
+      <script>
+        const ab = document.getElementById("all-tools-btn");
+        const ad = document.getElementById("all-tools-dlg") as HTMLDialogElement | null;
+        const ac = document.getElementById("all-tools-close");
+        ab?.addEventListener("click", () => ad?.showModal());
+        ac?.addEventListener("click", () => ad?.close());
+        ad?.addEventListener("click", (e) => { if (e.target === ad) ad.close(); });
+      </script>
+    </>
   )}
   <slot />
   <footer class="foot"><div class:list={["wrap",{ narrow }]}>
-    <p><svg class="ic" aria-hidden="true" style="color:var(--acc-ic)"><use href="#i-lock" /></svg><span>Files never leave your device. No accounts, no ads, no watermarks. Part of <a class="hub-link" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a>.</span></p>
+    <p><svg class="ic" aria-hidden="true" style="color:var(--acc-ic)"><use href="#i-lock" /></svg><span>Files never leave your device. No accounts, no ads, no watermarks. Part of <a class="hub-link" href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" translate="no">Zehnix Hub</a>.</span></p>
     <label style="display:flex;gap:.6rem;align-items:center;min-height:44px;margin-top:.75rem;cursor:pointer"><input id="askname" type="checkbox" style="width:1.25rem;height:1.25rem;accent-color:var(--acc)" />Ask for file name before saving</label>
-    <ul>{nav.map(([href, label]) => <li><a href={href}>{label}</a></li>)}<li><a href="/about">About and privacy</a></li><li><a href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer">Zehnix Hub</a></li></ul>
+    <ul>{nav.map(([href, label]) => <li><a href={href}>{label}</a></li>)}<li><a href="/about">About and privacy</a></li><li><a href="https://zehnix-hub.pages.dev/" target="_blank" rel="noopener noreferrer" translate="no">Zehnix Hub</a></li></ul>
   </div></footer>
   <div id="ibar" role="region" aria-label="Install Zehnix-PDF" hidden><p id="ibar-t"></p><span><button id="ibar-yes" class="btn pri sm" type="button">Install</button><button id="ibar-no" class="btn sm" type="button">Not now</button></span></div>
   <div id="toast" role="status" hidden></div>

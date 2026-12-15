@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Unlock a password-protected PDF, free and private | Zehnix-PDF" description="Remove the password from a PDF when you know the password, right in your browser. Nothing is uploaded." path="/unlock" narrow>
 <main class="tool" id="main">
   <ToolHead title="Unlock PDF" lede="Remove a PDF's password when you know it, so you can edit or share it freely." />
-  <DropZone title="Choose a locked PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a locked PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut" id="fsize"></span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
     <div class="card sub">
@@ -29,16 +29,17 @@ import Seo from "../components/Seo.astro";
         <button id="cancel" class="btn" type="button" hidden>Cancel</button>
       </div>
     </div>
+    <div id="chain" class="chain"></div>
   </section>
   <Seo h="Unlock a PDF privately" p="Open password-protected bank statements, university forms, or reports and save a copy with no password. Your file and password never leave your device." steps={["Choose your locked PDF.","Enter the password you use to open it.","Tap Unlock and save."]} faq={[["Can it crack an unknown password?","No. You must enter the correct password to unlock the file."],["Is my password sent anywhere?","Never. Everything runs locally in your browser."]]} />
 </main>
 <script>
   import { pdfjs, pdfOpts } from "../scripts/pdfjs";
   import { PDFDocument } from "pdf-lib";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, yieldUI } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, yieldUI, mountHandoff, scrollToTool } from "../scripts/util";
 
   const MAX = cap(100);
-  let bytes: ArrayBuffer | null = null, base = "document", cancelled = false;
+  let bytes: ArrayBuffer | null = null, outBytes: Uint8Array | null = null, base = "document", cancelled = false;
   const err = (m = "") => ($("err").textContent = m);
 
   function load(f: File) {
@@ -48,7 +49,7 @@ import Seo from "../components/Seo.astro";
     f.arrayBuffer().then((b) => {
       bytes = b; base = baseName(f);
       $("fname").textContent = f.name; $("fsize").textContent = fmt(f.size);
-      $("drop").hidden = true; $("tool").hidden = false;
+      $("drop").hidden = true; $("tool").hidden = false; scrollToTool();
       ($("pw") as HTMLInputElement).value = "";
       ($("pw") as HTMLInputElement).focus();
     });
@@ -85,7 +86,7 @@ import Seo from "../components/Seo.astro";
         out.addPage([v1.width, v1.height]).drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
         await yieldUI();
       }
-      const resBytes = await out.save();
+      const resBytes = await out.save(); outBytes = resBytes;
       const saved = await download(resBytes as BlobPart, base + "_unlocked.pdf", "application/pdf");
       status.textContent = saved ? `Done. Saved (${fmt(resBytes.length)}).` : "";
     } catch (e: any) {
@@ -101,9 +102,10 @@ import Seo from "../components/Seo.astro";
 
   const input = $("file") as HTMLInputElement;
   wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
-  $("reset").onclick = () => { bytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
+  $("reset").onclick = () => { bytes = null; outBytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
   $("go").onclick = run;
   $("cancel").onclick = () => (cancelled = true);
+  mountHandoff($("chain"), "/unlock", async () => outBytes ? { bytes: outBytes, name: base + "_unlocked.pdf" } : null);
   takeShared().then((fs) => fs[0] && load(fs[0]));
 </script>
 </Base>

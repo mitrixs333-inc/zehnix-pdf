@@ -5,10 +5,10 @@ import ToolHead from "../components/ToolHead.astro";
 import DropZone from "../components/DropZone.astro";
 import Seo from "../components/Seo.astro";
 ---
-<Base title="PDF Studio: edit, sign, annotate, crop, redact and stamp | Zehnix-PDF" description="All-in-one private PDF editor in your browser: rotate, crop with touch handles, sign, annotate, redact, and watermark without uploading." path="/studio">
+<Base title="PDF Studio: edit, sign, annotate, insert, redact & protect | Zehnix-PDF" description="All-in-one private PDF editor in your browser: edit text, reorder pages, insert images & stamps, sign, compare, redact, watermark and encrypt without uploading." path="/studio">
 <main class="tool" id="main">
-  <ToolHead title="PDF Studio" lede="All-in-one workspace: pick a tool icon above the page and edit directly on your PDF." />
-  <DropZone title="Open a PDF in Studio" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <ToolHead title="PDF Studio" lede="All-in-one workspace: organize pages, edit text, insert images & stamps, sign, redact, compare, and export." />
+  <DropZone title="Open a PDF in Studio" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" class="app-shell" hidden>
     <div class="app-top">
       <div class="fmeta"><strong id="fname"></strong><span class="mut" id="fsize"></span></div>
@@ -16,7 +16,13 @@ import Seo from "../components/Seo.astro";
         <button id="gundo" class="btn sm" type="button" aria-label="Undo" disabled>↶ Undo</button>
         <button id="gredo" class="btn sm" type="button" aria-label="Redo" disabled>↷ Redo</button>
         <button id="reset" class="btn sm" type="button">Change</button>
-        <button id="zoom" class="btn sm" type="button">2× Zoom</button>
+        <select id="zoom-sel" class="zoom-sel" aria-label="Zoom level">
+          <option value="1" selected>Fit</option>
+          <option value="0.75">75%</option>
+          <option value="1.25">125%</option>
+          <option value="1.5">150%</option>
+          <option value="2">200%</option>
+        </select>
         <button id="go" class="btn pri sm" type="button">Export PDF</button>
       </div>
     </div>
@@ -28,7 +34,11 @@ import Seo from "../components/Seo.astro";
       </button>
       <button class="dock-btn" data-tab="annotate" aria-selected="false" type="button">
         <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
-        Annotate
+        Edit &amp; Ink
+      </button>
+      <button class="dock-btn" data-tab="insert" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
+        Insert
       </button>
       <button class="dock-btn" data-tab="sign" aria-selected="false" type="button">
         <svg viewBox="0 0 24 24"><path d="M3 17c3-5 5-8 6-8s-1 6 1 6 3-4 4-4 1 3 3 3 2-1 4-2M3 20h18"/></svg>
@@ -46,21 +56,32 @@ import Seo from "../components/Seo.astro";
         <svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 16h6M9.5 8.5h5"/></svg>
         Stamp
       </button>
+      <button class="dock-btn" data-tab="pro" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        Compare &amp; More
+      </button>
     </div>
 
-    <!-- Contextual Sub-Toolbar -->
+    <!-- Contextual Sub-Toolbars -->
     <div class="sub-dock" data-panel="pages">
       <button id="rot-l" class="btn sm" type="button">↺ -90°</button>
       <button id="rot-r" class="btn sm" type="button">↻ +90°</button>
-      <button id="del-pg" class="btn sm" type="button">Delete page</button>
+      <button id="mv-l" class="btn sm" type="button">← Move</button>
+      <button id="mv-r" class="btn sm" type="button">Move →</button>
+      <button id="dup-pg" class="btn sm" type="button">⧉ Duplicate</button>
+      <button id="add-blank" class="btn sm" type="button">+ Blank</button>
+      <button id="add-pdf-btn" class="btn sm" type="button">+ Add PDF</button>
+      <input id="add-pdf-in" type="file" accept="application/pdf,.pdf" hidden />
       <button id="thumbs-btn" class="btn sm" type="button">Thumbnails</button>
     </div>
 
     <div class="sub-dock" data-panel="annotate" hidden>
       <button class="btn sm" data-amode="text" aria-pressed="true" type="button">Text</button>
+      <button class="btn sm" data-amode="edit" aria-pressed="false" type="button">Edit PDF</button>
       <button class="btn sm" data-amode="highlight" aria-pressed="false" type="button">Highlight</button>
       <button class="btn sm" data-amode="pen" aria-pressed="false" type="button">Pen</button>
       <button class="btn sm" data-amode="box" aria-pressed="false" type="button">Box</button>
+      <button class="btn sm" data-amode="link" aria-pressed="false" type="button">Link</button>
       <span class="sep" aria-hidden="true"></span>
       <div class="swatches" id="acolors">
         <button class="swatch" style="width:26px;height:26px;background:#dc2626" data-c="#dc2626" aria-pressed="true" type="button" aria-label="Red"></button>
@@ -73,9 +94,19 @@ import Seo from "../components/Seo.astro";
         <button data-sz="18" aria-pressed="true" type="button">M</button>
         <button data-sz="28" aria-pressed="false" type="button">L</button>
       </div>
-      <input id="atxt" class="pill-in" type="text" value="Approved" placeholder="Text to tap…" aria-label="Text to place" />
+      <input id="atxt" class="pill-in" type="text" value="Approved" placeholder="Text or URL…" aria-label="Text or URL to place" />
       <button id="aundo" class="btn sm" type="button">Undo</button>
       <button id="aclr" class="btn sm" type="button">Clear</button>
+    </div>
+
+    <div class="sub-dock" data-panel="insert" hidden>
+      <button id="ins-img-btn" class="btn sm pri" type="button">+ Image / Logo</button>
+      <input id="ins-img-in" type="file" accept="image/*" hidden />
+      <button class="btn sm" data-qstamp="APPROVED" type="button">APPROVED</button>
+      <button class="btn sm" data-qstamp="PAID" type="button">PAID</button>
+      <button class="btn sm" data-qstamp="CONFIDENTIAL" type="button">CONFIDENTIAL</button>
+      <button class="btn sm" data-qstamp="DRAFT" type="button">DRAFT</button>
+      <button class="btn sm" data-qstamp="__DATE__" type="button">Today's Date</button>
     </div>
 
     <div class="sub-dock" data-panel="sign" hidden>
@@ -99,11 +130,13 @@ import Seo from "../components/Seo.astro";
 
     <div class="sub-dock" data-panel="redact" hidden>
       <select id="red-col" class="pill-in" aria-label="Redaction color">
-        <option value="#000000" selected>Solid Black</option>
-        <option value="#ffffff">Solid White</option>
+        <option value="#ffffff" selected>White</option>
+        <option value="#000000">Black</option>
+        <option value="custom">Custom</option>
       </select>
+      <input id="red-pick" class="col-pick" type="color" value="#dc2626" aria-label="Pick custom redaction color" title="Custom color" />
       <button id="red-clr" class="btn sm" type="button">Clear page</button>
-      <span class="mut" style="font-size:.8125rem">Drag over sensitive text; tap a box to remove</span>
+      <span class="mut" style="font-size:.8125rem">Drag to redact; tap × on any box to remove</span>
     </div>
 
     <div class="sub-dock" data-panel="stamp" hidden>
@@ -113,20 +146,39 @@ import Seo from "../components/Seo.astro";
         <button data-op="0.25" aria-pressed="true" type="button">25%</button>
         <button data-op="0.45" aria-pressed="false" type="button">45%</button>
       </div>
+      <input id="hf-txt" class="pill-in" type="text" placeholder="Header / Footer text…" aria-label="Header or footer text" />
       <label class="check" style="min-height:36px;font-size:.875rem"><input id="pg-nums" type="checkbox" />Page numbers</label>
+      <button id="stamp-save" class="btn sm" type="button">Save Preset</button>
+      <button id="stamp-load" class="btn sm" type="button">Load Preset</button>
+    </div>
+
+    <div class="sub-dock" data-panel="pro" hidden>
+      <button id="cmp-open" class="btn sm" type="button">Compare PDF</button>
+      <button id="bm-open" class="btn sm" type="button">Bookmarks</button>
+      <span class="mut" style="font-size:.8125rem">Compare two PDFs side by side or manage bookmarks</span>
+    </div>
+
+    <div id="find-bar" class="find-bar" hidden>
+      <input id="find-in" type="search" placeholder="Find in document…" aria-label="Find text in document" autocomplete="off" />
+      <span id="find-cnt" class="find-cnt">0 / 0</span>
+      <button id="find-prev" class="btn sm" type="button" aria-label="Previous match">↑</button>
+      <button id="find-next" class="btn sm" type="button" aria-label="Next match">↓</button>
+      <button id="find-close" class="btn sm" type="button" aria-label="Close find">✕</button>
     </div>
 
     <div id="thumbs" class="thumb-strip" hidden></div>
 
     <div class="stage-bar">
-      <span class="mut" id="mode-hint" style="font-size:.85rem">Rotate, delete pages, or tap Thumbnails to jump.</span>
+      <span class="mut" id="mode-hint" style="font-size:.85rem">Rotate, reorder, duplicate, or tap Thumbnails to jump.</span>
       <div class="stage-ctrls">
+        <button id="find-btn" class="btn sm" type="button" aria-pressed="false">Find</button>
         <button id="sv-btn" class="btn sm" type="button" aria-pressed="false">Scroll view</button>
         <button id="sel-mode" class="btn sm" type="button" aria-pressed="false">Select text</button>
         <button id="hl-sel" class="btn sm" type="button" disabled>Highlight</button>
         <div class="pg-pill">
           <button id="prev" type="button" aria-label="Previous page">←</button>
-          <button id="pnum-btn" type="button" title="Toggle page thumbnails" style="padding:0 .5rem;font-size:.85rem">1 / 1</button>
+          <input id="pjump" class="pjump-in" type="number" min="1" value="1" aria-label="Jump to page" />
+          <span id="ptot" class="mut" style="padding-right:.35rem;font-size:.85rem">/ 1</span>
           <button id="next" type="button" aria-label="Next page">→</button>
         </div>
       </div>
@@ -134,6 +186,7 @@ import Seo from "../components/Seo.astro";
 
     <div class="pv-wrap">
       <div id="pv" class="pv">
+        <button id="pv-del" class="pv-del" type="button" aria-pressed="false" aria-label="Delete or restore page" title="Delete or restore page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
         <canvas id="cv"></canvas>
         <div id="tl" class="textLayer"></div>
         <svg id="svg" class="draw-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
@@ -148,21 +201,26 @@ import Seo from "../components/Seo.astro";
       </div>
     </div>
 
+    <div id="mob-quick" class="mob-quick" role="toolbar" aria-label="Quick edit tools">
+      <button class="btn sm" data-mq="edit" type="button">Edit Text</button>
+      <button class="btn sm" data-mq="highlight" type="button">Highlight</button>
+      <button class="btn sm" data-mq="pen" type="button">Draw</button>
+      <button class="btn sm" data-mq="sign" type="button">Sign</button>
+      <button class="btn sm" data-mq="crop" type="button">Crop</button>
+      <button class="btn sm" data-mq="insert" type="button">Insert</button>
+      <button class="btn sm pri" data-mq="export" type="button">Export</button>
+    </div>
+
     <progress id="bar" max="1" value="0" hidden></progress>
     <p id="status" role="status" aria-live="polite" style="margin:0"></p>
 
     <div id="res" class="card" hidden>
       <p id="stats"></p>
-      <div class="chain">
-        <span>Next:</span>
-        <button class="btn sm" data-dest="/compress" type="button">Compress</button>
-        <button class="btn sm" data-dest="/protect" type="button">Protect PDF</button>
-        <button class="btn sm" data-dest="/ocr" type="button">Offline OCR</button>
-        <button class="btn sm" data-dest="/split" type="button">Split</button>
-      </div>
+<div id="chain" class="chain"></div>
     </div>
   </section>
 
+  <!-- Signature Dialog -->
   <dialog id="sig-dlg" class="sig-dlg" aria-label="Draw your signature">
     <strong style="display:block;margin-bottom:.5rem">Draw your signature</strong>
     <canvas id="pad"></canvas>
@@ -173,60 +231,140 @@ import Seo from "../components/Seo.astro";
     </div>
   </dialog>
 
-  <Seo h="All-in-one PDF Studio in your browser" p="Edit pages, place signatures, highlight text, crop with touch handles, permanently black out sensitive areas, and add watermarks in one unified app workspace." steps={["Open your PDF in Studio.","Tap any tool icon in the top bar to reveal its quick controls.","Tap Export PDF at the top right to save."]} faq={[["Are redactions truly permanent?","Yes. Pages with redaction boxes are flattened at 200 DPI so underlying text is permanently removed."],["Can I compress or password-protect after editing?","Yes. Use the Next buttons after exporting to jump straight into Compress or Protect PDF."]]} />
+  <!-- Existing AcroForm Fields Dialog -->
+  <!-- Document Compare Dialog -->
+  <dialog id="cmp-dlg" class="studio-dlg" style="width:min(96vw,54rem)" aria-label="Compare two PDFs">
+    <h2>Compare PDFs</h2>
+    <div class="sub">
+      <div class="row" style="justify-content:space-between">
+        <input id="cmp-file" type="file" accept="application/pdf,.pdf" />
+        <span id="cmp-pg" class="mut">Page 1</span>
+      </div>
+      <div class="cmp-grid">
+        <div class="cmp-pane"><strong>Current Document</strong><canvas id="cmp-c1"></canvas></div>
+        <div class="cmp-pane"><strong>Comparison PDF</strong><canvas id="cmp-c2"></canvas></div>
+      </div>
+      <div id="cmp-diff" class="cmp-diff">Choose a second PDF to compare page text and layout side by side.</div>
+      <div class="row" style="justify-content:flex-end">
+        <button id="cmp-close" class="btn sm" type="button">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Bookmarks Dialog -->
+  <dialog id="bm-dlg" class="studio-dlg" aria-label="Bookmarks">
+    <h2>Bookmarks</h2>
+    <div class="sub">
+      <div class="row">
+        <input id="bm-title" type="text" placeholder="Bookmark title for current page…" style="flex:1" />
+        <button id="bm-add" class="btn pri sm" type="button">+ Add</button>
+      </div>
+      <div id="bm-list" class="bm-list"></div>
+      <div class="row" style="justify-content:flex-end">
+        <button id="bm-close" class="btn sm" type="button">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Unified Export Drawer -->
+  <dialog id="export-dlg" class="studio-dlg" aria-label="Export options">
+    <h2>Export PDF</h2>
+    <div class="sub">
+      <label class="field">Compression
+        <select id="exp-comp">
+          <option value="none" selected>Lossless (Original quality)</option>
+          <option value="smart">Smart Optimize (Smaller streams)</option>
+        </select>
+      </label>
+      <label class="check"><input id="exp-flat" type="checkbox" />Flatten form fields (lock edits)</label>
+      <label class="field">Password protect (AES-256, optional)
+        <input id="exp-pw" type="password" autocomplete="new-password" placeholder="Leave blank for no password" />
+      </label>
+      <div class="row" style="justify-content:flex-end;margin-top:.5rem">
+        <button id="exp-cancel" class="btn sm" type="button">Cancel</button>
+        <button id="exp-save" class="btn pri sm" type="button">Save PDF</button>
+      </div>
+    </div>
+  </dialog>
+
+  <Seo h="All-in-one PDF Studio in your browser" p="Edit PDF text, organize and reorder pages, insert images or quick stamps, place signatures, compare documents, redact, and AES-256 encrypt in one unified workspace." steps={["Open your PDF in Studio.","Use the top dock to organize, edit text, insert images or stamps, sign, crop, or redact.","Tap Export PDF to compress, flatten, or password-protect and save."]} faq={[["Are redactions truly permanent?","Yes. Pages with redaction boxes are flattened at 200 DPI so underlying text is permanently removed."],["Can I edit existing text or insert images?","Yes. Use Edit & Ink → Edit PDF to update existing text inline, or open the Insert tab to add images, logos, and quick stamps."]]} />
 </main>
 <script>
-  import { PDFDocument, StandardFonts, degrees, rgb } from "pdf-lib";
+  import * as pdfLib from "pdf-lib";
+  import { PDFDocument, StandardFonts, degrees, rgb, PDFName, PDFString } from "pdf-lib";
+  import { configure, lock } from "pdf-lib-encrypt";
   import { openPdf, pdfjs } from "../scripts/pdfjs";
   import { saveSession, loadSession, clearSession } from "../scripts/session";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, yieldUI, askText, textPng, needsImg } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, yieldUI, askText, textPng, needsImg, scrollToTool, mountHandoff } from "../scripts/util";
+
+  configure(pdfLib);
 
   type Ann =
     | { kind: "text"; x: number; y: number; text: string; color: string; size: number }
+    | { kind: "edit"; x: number; y: number; w: number; h: number; text: string; color: string; size: number }
+    | { kind: "link"; x: number; y: number; w: number; h: number; url: string }
+    | { kind: "img"; x: number; y: number; w: number; h: number; dataUrl: string }
     | { kind: "highlight" | "box"; x: number; y: number; w: number; h: number; color: string }
     | { kind: "pen"; pts: [number, number][]; color: string; size: number };
+  type FormFieldMark = { kind: "text" | "check" | "sigbox"; x: number; y: number; w: number; h: number; name: string };
   type RedBox = { x: number; y: number; w: number; h: number; color: string };
   type SigMark = { x: number; y: number; w: number; h: number };
   type Crop = { t: number; b: number; l: number; r: number };
+  type PageSlot = {
+    id: number;
+    srcId: number;
+    srcPage: number; // 1-based in source PDF
+    kind: "pdf" | "blank";
+    rot: number;
+    deleted: boolean;
+    crop: Crop;
+    anns: Ann[];
+    reds: RedBox[];
+    sig?: SigMark;
+  };
+  type Bookmark = { title: string; slotId: number };
 
   const MAX = cap(100);
-  let bytes: ArrayBuffer | null = null, outBytes: Uint8Array | null = null, base = "document";
-  let pj: any = null, page = 1, numPages = 1;
-  let tab: "pages" | "annotate" | "sign" | "crop" | "redact" | "stamp" = "pages";
-  let amode: "text" | "highlight" | "pen" | "box" = "text";
+  let sources: { bytes: ArrayBuffer; pj: any; name: string }[] = [];
+  let slots: PageSlot[] = [], nextSlotId = 1;
+  let outBytes: Uint8Array | null = null, base = "document";
+  let page = 1; // 1-based index into slots
+  let tab: "pages" | "annotate" | "insert" | "sign" | "crop" | "redact" | "stamp" | "pro" = "pages";
+  let amode: "text" | "edit" | "highlight" | "pen" | "box" | "link" = "text";
   let acolor = "#dc2626", asize = 18, wmOpacity = 0.25;
   let sigDataUrl: string | null = null, sigAspect = 2.5;
-  let thumbsLoaded = false, zoomed = false;
+  let thumbsLoaded = false;
+  let selAnnIdx: number | null = null;
+  let bookmarks: Bookmark[] = [];
 
-  const rotDelta = new Map<number, number>();
-  const deleted = new Set<number>();
-  const crops = new Map<number, Crop>();
-  const anns = new Map<number, Ann[]>();
-  const redacts = new Map<number, RedBox[]>();
-  const sigs = new Map<number, SigMark>();
-
+  const curSlot = () => slots[page - 1];
   const err = (m = "") => ($("err").textContent = m);
-  const getCrop = (p: number): Crop => crops.get(p) || { t: 0, b: 0, l: 0, r: 0 };
-  const getAnns = (p: number): Ann[] => { if (!anns.has(p)) anns.set(p, []); return anns.get(p)!; };
-  const getReds = (p: number): RedBox[] => { if (!redacts.has(p)) redacts.set(p, []); return redacts.get(p)!; };
   const hexRgb = (h: string) => {
     const n = parseInt(h.slice(1), 16);
     return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
   };
+  const mkSlot = (srcId: number, srcPage: number, kind: "pdf" | "blank" = "pdf"): PageSlot => ({
+    id: nextSlotId++, srcId, srcPage, kind, rot: 0, deleted: false,
+    crop: { t: 0, b: 0, l: 0, r: 0 }, anns: [], reds: [],
+  });
+
 
   async function load(f: File) {
     err();
     if (!isPdf(f)) return err("Please choose a PDF file.");
     if (f.size > MAX) return err("File is over " + mbText(MAX) + ". Use a smaller PDF.");
     try {
-      bytes = await f.arrayBuffer();
-      base = baseName(f); outBytes = null; thumbsLoaded = false;
-      rotDelta.clear(); deleted.clear(); crops.clear(); anns.clear(); redacts.clear(); sigs.clear(); resetHist(f);
+      const b = await f.arrayBuffer();
+      sources.forEach((s) => s.pj?.destroy());
+      const pj = await openPdf(b.slice(0));
+      sources = [{ bytes: b, pj, name: f.name }];
+      nextSlotId = 1;
+      slots = Array.from({ length: pj.numPages }, (_, i) => mkSlot(0, i + 1, "pdf"));
+      base = baseName(f); outBytes = null; thumbsLoaded = false; bookmarks = []; selAnnIdx = null;
+      page = 1;
       $("thumbs").hidden = true; $("thumbs").textContent = "";
-      pj?.destroy();
-      pj = await openPdf(bytes.slice(0));
-      numPages = pj.numPages; page = 1;
-      $("fname").textContent = `${f.name} (${numPages} page${numPages > 1 ? "s" : ""})`;
+      resetHist(f);
+      $("fname").textContent = `${f.name} (${slots.length} page${slots.length > 1 ? "s" : ""})`;
       $("fsize").textContent = fmt(f.size);
       $("drop").hidden = true; $("tool").hidden = false; $("res").hidden = true;
       await renderPage();
@@ -235,85 +373,169 @@ import Seo from "../components/Seo.astro";
     }
   }
 
+  async function appendPdf(f: File) {
+    if (!isPdf(f)) return err("Please choose a PDF file.");
+    if (f.size > MAX) return err("File is over " + mbText(MAX) + ".");
+    try {
+      const b = await f.arrayBuffer();
+      const pj = await openPdf(b.slice(0));
+      const sid = sources.length;
+      sources.push({ bytes: b, pj, name: f.name });
+      for (let i = 1; i <= pj.numPages; i++) slots.push(mkSlot(sid, i, "pdf"));
+      thumbsLoaded = false;
+      $("fname").textContent = `${sources[0].name} (${slots.length} pages)`;
+      fileStored = false;
+      commit();
+      if (!$("thumbs").hidden) await buildThumbs();
+      await renderPage();
+    } catch {
+      err("Could not append this PDF.");
+    }
+  }
+
   async function buildThumbs() {
-    if (!pj || thumbsLoaded) return;
+    if (!sources.length || thumbsLoaded) return;
     thumbsLoaded = true;
-    const strip = $("thumbs");
-    strip.textContent = "";
-    const count = Math.min(numPages, 40);
-    for (let p = 1; p <= count; p++) {
+    const strip = $("thumbs"); strip.textContent = "";
+    const count = Math.min(slots.length, 50);
+    for (let idx = 0; idx < count; idx++) {
+      const s = slots[idx];
       const btn = document.createElement("button");
-      btn.type = "button"; btn.className = "thumb-chip";
-      btn.setAttribute("aria-current", String(p === page));
+      btn.type = "button"; btn.className = "thumb-chip" + (s.deleted ? " del-thumb" : "");
+      btn.setAttribute("aria-current", String(idx + 1 === page));
+      btn.draggable = true;
       const c = document.createElement("canvas");
-      const lbl = document.createElement("span"); lbl.textContent = String(p);
+      const lbl = document.createElement("span"); lbl.textContent = String(idx + 1);
       btn.append(c, lbl);
-      btn.onclick = () => { page = p; renderPage(); };
+      btn.onclick = () => { page = idx + 1; renderPage(); };
+      btn.ondragstart = (e) => { e.dataTransfer?.setData("text/plain", String(idx)); };
+      btn.ondragover = (e) => e.preventDefault();
+      btn.ondrop = (e) => {
+        e.preventDefault();
+        const from = Number(e.dataTransfer?.getData("text/plain"));
+        if (!Number.isNaN(from) && from !== idx && from >= 0 && from < slots.length) {
+          const [moved] = slots.splice(from, 1);
+          slots.splice(idx, 0, moved);
+          page = idx + 1;
+          thumbsLoaded = false; commit(); buildThumbs(); renderPage();
+        }
+      };
       strip.append(btn);
-      const pg = await pj.getPage(p);
-      const vp = pg.getViewport({ scale: 0.25 });
-      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-      const ctx = c.getContext("2d")!;
-      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-      await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
-      pg.cleanup();
+      if (s.kind === "blank") {
+        c.width = 54; c.height = 72;
+        const ctx = c.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 54, 72);
+      } else {
+        const pg = await sources[s.srcId].pj.getPage(s.srcPage);
+        const vp = pg.getViewport({ scale: 0.22, rotation: ((pg.rotate || 0) + s.rot + 360) % 360 });
+        c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        const ctx = c.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+        await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
+        pg.cleanup();
+      }
     }
   }
 
   async function renderPage() {
-    if (!pj) return;
-    $("pnum-btn").textContent = `${page} / ${numPages}`;
+    const s = curSlot();
+    if (!s) return;
+    const pjump = $("pjump") as HTMLInputElement;
+    pjump.max = String(slots.length); pjump.value = String(page);
+    $("ptot").textContent = `/ ${slots.length}`;
     ($("prev") as HTMLButtonElement).disabled = page <= 1;
-    ($("next") as HTMLButtonElement).disabled = page >= numPages;
-    $("del-pg").textContent = deleted.has(page) ? "Restore page" : "Delete page";
+    ($("next") as HTMLButtonElement).disabled = page >= slots.length;
+    $("pv-del").setAttribute("aria-pressed", String(s.deleted));
+    $("pv").classList.toggle("deleted", s.deleted);
     document.querySelectorAll<HTMLButtonElement>(".thumb-chip").forEach((el, idx) => {
       el.setAttribute("aria-current", String(idx + 1 === page));
+      el.classList.toggle("del-thumb", Boolean(slots[idx]?.deleted));
     });
 
-    const pg = await pj.getPage(page);
-    const rot = ((pg.rotate || 0) + (rotDelta.get(page) || 0) + 360) % 360;
-    const vp = pg.getViewport({ scale: 1.5 * Math.min(zoomLvl, 2.5), rotation: rot });
-    const cv = $("cv") as HTMLCanvasElement;
-    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-    const ctx = cv.getContext("2d")!;
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
-    await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
-    try {
-      const tl = $("tl"); tl.textContent = "";
-      const css = $("pv").clientWidth / (vp.width / vp.scale);
-      tl.style.setProperty("--scale-factor", String(css)); tl.style.setProperty("--total-scale-factor", String(css));
-      await new (pdfjs as any).TextLayer({ textContentSource: pg.streamTextContent(), container: tl, viewport: pg.getViewport({ scale: css, rotation: rot }) }).render();
-    } catch {}
+    const cv = $("cv") as HTMLCanvasElement, tl = $("tl");
+    if (s.kind === "blank") {
+      cv.width = 892; cv.height = 1262;
+      const ctx = cv.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      tl.textContent = "";
+    } else {
+      const pg = await sources[s.srcId].pj.getPage(s.srcPage);
+      const rot = ((pg.rotate || 0) + s.rot + 360) % 360;
+      const vp = pg.getViewport({ scale: 1.5 * Math.min(zoomLvl, 2.5), rotation: rot });
+      cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      const ctx = cv.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
+      try {
+        tl.textContent = "";
+        const css = $("pv").clientWidth / (vp.width / vp.scale);
+        tl.style.setProperty("--scale-factor", String(css)); tl.style.setProperty("--total-scale-factor", String(css));
+        await new (pdfjs as any).TextLayer({ textContentSource: pg.streamTextContent(), container: tl, viewport: pg.getViewport({ scale: css, rotation: rot }) }).render();
+      } catch {}
+      pg.cleanup();
+    }
     dispatchEvent(new Event("zx-page"));
-    pg.cleanup();
-    cv.style.opacity = deleted.has(page) ? "0.35" : "1";
+    cv.style.opacity = s.deleted ? "0.35" : "1";
     drawOverlays();
+    highlightFindMatches();
   }
 
   function updateCropRect() {
-    const mask = $("crop-mask"), rect = $("crop-rect");
-    const c = getCrop(page);
-    const show = tab === "crop";
+    const s = curSlot(), mask = $("crop-mask"), rect = $("crop-rect");
+    const show = tab === "crop" && !!s;
     mask.hidden = !show;
     if (!show) return;
-    rect.style.top = c.t + "%";
-    rect.style.bottom = c.b + "%";
-    rect.style.left = c.l + "%";
-    rect.style.right = c.r + "%";
+    rect.style.top = s.crop.t + "%"; rect.style.bottom = s.crop.b + "%";
+    rect.style.left = s.crop.l + "%"; rect.style.right = s.crop.r + "%";
   }
 
-  function renderOverlaysInto(pNum: number, svg: Element, layer: HTMLElement, host: HTMLElement, interactive: boolean) {
+  function renderOverlaysInto(s: PageSlot, svg: Element, layer: HTMLElement, host: HTMLElement, interactive: boolean) {
     svg.textContent = ""; layer.textContent = "";
     const hostW = host.clientWidth || 600;
-    const items = getAnns(pNum);
-    items.forEach((a, idx) => {
-      if (a.kind === "highlight" || a.kind === "box") {
-        const el = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        el.setAttribute("x", String(a.x * 1000)); el.setAttribute("y", String(a.y * 1000));
-        el.setAttribute("width", String(a.w * 1000)); el.setAttribute("height", String(a.h * 1000));
-        if (a.kind === "highlight") { el.setAttribute("fill", a.color); el.setAttribute("fill-opacity", "0.35"); }
-        else { el.setAttribute("fill", "none"); el.setAttribute("stroke", a.color); el.setAttribute("stroke-width", "4"); }
-        svg.append(el);
+    s.anns.forEach((a, idx) => {
+      if (a.kind === "highlight" || a.kind === "box" || a.kind === "img") {
+        const box = document.createElement("div");
+        box.className = "ann-item";
+        if (interactive && selAnnIdx === idx) box.classList.add("ann-sel");
+        box.style.position = "absolute";
+        box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+        box.style.width = (a.w * 100) + "%"; box.style.height = (a.h * 100) + "%";
+        if (a.kind === "highlight") { box.style.background = a.color; box.style.opacity = "0.38"; }
+        else if (a.kind === "box") { box.style.border = `2.5px solid ${a.color}`; }
+        else if (a.kind === "img") {
+          const im = document.createElement("img");
+          im.src = a.dataUrl; im.alt = "Inserted image";
+          im.style.cssText = "width:100%;height:100%;object-fit:fill;display:block;pointer-events:none";
+          box.append(im);
+        }
+        if (interactive) {
+          box.style.pointerEvents = "auto"; box.style.cursor = "move";
+          const del = document.createElement("button");
+          del.className = "ann-del"; del.type = "button"; del.textContent = "×";
+          del.setAttribute("aria-label", "Delete");
+          del.onpointerdown = (ev) => ev.stopPropagation();
+          del.onclick = (ev) => { ev.stopPropagation(); s.anns.splice(idx, 1); selAnnIdx = null; drawOverlays(); commit(); };
+          const rh = document.createElement("div"); rh.className = "mark-h"; rh.setAttribute("aria-label", "Resize");
+          box.append(del, rh);
+          let bsx = 0, bsy = 0, bx = a.x, by = a.y, bw = a.w, bh = a.h, bmode: "move" | "resize" = "move";
+          box.onpointerdown = (ev) => {
+            if (ev.target === del) return;
+            ev.stopPropagation(); selAnnIdx = idx; box.setPointerCapture(ev.pointerId);
+            bmode = ev.target === rh ? "resize" : "move";
+            bsx = ev.clientX; bsy = ev.clientY; bx = a.x; by = a.y; bw = a.w; bh = a.h;
+            box.onpointermove = (mv) => {
+              const r = host.getBoundingClientRect();
+              const dx = (mv.clientX - bsx) / r.width, dy = (mv.clientY - bsy) / r.height;
+              if (bmode === "move") {
+                a.x = Math.max(0, Math.min(1 - a.w, bx + dx));
+                a.y = Math.max(0, Math.min(1 - a.h, by + dy));
+              } else {
+                a.w = Math.max(0.02, Math.min(1 - a.x, bw + dx));
+                a.h = Math.max(0.02, Math.min(1 - a.y, bh + dy));
+              }
+              box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+              box.style.width = (a.w * 100) + "%"; box.style.height = (a.h * 100) + "%";
+            };
+            box.onpointerup = () => { box.onpointermove = null; box.onpointerup = null; commit(); };
+          };
+        }
+        layer.append(box);
       } else if (a.kind === "pen" && a.pts.length > 1) {
         const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
         pl.setAttribute("fill", "none"); pl.setAttribute("stroke", a.color);
@@ -321,27 +543,35 @@ import Seo from "../components/Seo.astro";
         pl.setAttribute("stroke-linecap", "round"); pl.setAttribute("stroke-linejoin", "round");
         pl.setAttribute("points", a.pts.map(([x, y]) => `${x * 1000},${y * 1000}`).join(" "));
         svg.append(pl);
-      } else if (a.kind === "text") {
+      } else if (a.kind === "text" || a.kind === "edit") {
         const box = document.createElement("div");
-        box.className = "ann-item";
+        box.className = a.kind === "edit" ? "pdf-edit" : "ann-item";
+        if (interactive && selAnnIdx === idx) box.classList.add("ann-sel");
         box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
         const pxSize = Math.max(10, (a.size / 600) * hostW);
         box.style.color = a.color; box.style.font = `700 ${pxSize}px/1.15 system-ui,sans-serif`;
-        box.style.padding = "2px 6px";
-        if (interactive) {
+        if (a.kind === "edit") {
+          box.style.background = "#ffffff";
+          box.style.minWidth = (a.w * 100) + "%"; box.style.minHeight = (a.h * 100) + "%";
+        } else {
+          box.style.padding = "2px 6px";
+        }
+        if (interactive && a.kind === "text") {
           box.style.pointerEvents = "auto";
           box.style.border = "1px dashed currentColor"; box.style.borderRadius = "4px";
+        } else if (interactive) {
+          box.style.pointerEvents = "auto";
         }
         box.textContent = a.text;
         if (interactive) {
           const del = document.createElement("button");
           del.className = "ann-del"; del.type = "button"; del.textContent = "×";
-          del.onclick = (ev) => { ev.stopPropagation(); items.splice(idx, 1); drawOverlays(); commit(); };
+          del.onclick = (ev) => { ev.stopPropagation(); s.anns.splice(idx, 1); selAnnIdx = null; drawOverlays(); commit(); };
           box.append(del);
           let sx = 0, sy = 0, ox = a.x, oy = a.y, moved = false;
           box.onpointerdown = (ev) => {
             if (ev.target === del) return;
-            ev.stopPropagation(); box.setPointerCapture(ev.pointerId);
+            ev.stopPropagation(); selAnnIdx = idx; box.setPointerCapture(ev.pointerId);
             sx = ev.clientX; sy = ev.clientY; ox = a.x; oy = a.y; moved = false;
             box.onpointermove = (mv) => {
               if (Math.abs(mv.clientX - sx) > 3 || Math.abs(mv.clientY - sy) > 3) moved = true;
@@ -359,40 +589,56 @@ import Seo from "../components/Seo.astro";
           };
         }
         layer.append(box);
+      } else if (a.kind === "link") {
+        const d = document.createElement("div"); d.className = "link-mark";
+        d.style.left = (a.x * 100) + "%"; d.style.top = (a.y * 100) + "%";
+        d.style.width = (a.w * 100) + "%"; d.style.height = (a.h * 100) + "%";
+        d.textContent = "🔗 " + a.url.replace(/^https?:\/\//, "").slice(0, 22);
+        if (interactive) {
+          d.style.pointerEvents = "auto";
+          d.onclick = (ev) => { ev.stopPropagation(); s.anns.splice(idx, 1); drawOverlays(); commit(); };
+        }
+        layer.append(d);
       }
     });
 
+
     // Redact boxes
-    getReds(pNum).forEach((rb, idx) => {
-      const d = document.createElement("div");
-      d.className = "red-box";
+    s.reds.forEach((rb, idx) => {
+      const d = document.createElement("div"); d.className = "red-box";
       d.style.left = (rb.x * 100) + "%"; d.style.top = (rb.y * 100) + "%";
       d.style.width = (rb.w * 100) + "%"; d.style.height = (rb.h * 100) + "%";
       d.style.background = rb.color;
+      d.style.border = "1px solid var(--acc)";
       if (interactive) {
         d.style.pointerEvents = "auto";
-        d.title = "Tap to remove redaction";
-        d.onclick = (ev) => { ev.stopPropagation(); getReds(pNum).splice(idx, 1); drawOverlays(); commit(); };
+        const del = document.createElement("button"); del.className = "ann-del"; del.type = "button"; del.textContent = "×";
+        del.setAttribute("aria-label", "Remove redaction");
+        del.onpointerdown = (ev) => ev.stopPropagation();
+        del.onclick = (ev) => { ev.stopPropagation(); s.reds.splice(idx, 1); drawOverlays(); commit(); };
+        d.append(del);
       }
       layer.append(d);
     });
 
     // Signature mark
     const sigAll = ($("sig-all") as HTMLInputElement).checked;
-    const sm = sigs.get(pNum) || (sigAll ? sigs.get(page) : undefined);
+    const sm = s.sig || (sigAll ? curSlot()?.sig : undefined);
     if (sm && sigDataUrl) {
-      const m = document.createElement("div");
-      m.className = "mark";
+      const m = document.createElement("div"); m.className = "mark";
       m.style.left = (sm.x * 100) + "%"; m.style.top = (sm.y * 100) + "%";
       m.style.width = (sm.w * 100) + "%"; m.style.height = (sm.h * 100) + "%";
       const img = document.createElement("img"); img.src = sigDataUrl; img.alt = "Signature";
       m.append(img);
       if (interactive) {
         m.style.pointerEvents = "auto";
-        const h = document.createElement("div"); h.className = "mark-h";
-        m.append(h);
+        const del = document.createElement("button"); del.className = "mark-del"; del.type = "button"; del.textContent = "×";
+        del.setAttribute("aria-label", "Remove signature");
+        del.onpointerdown = (ev) => ev.stopPropagation();
+        del.onclick = (ev) => { ev.stopPropagation(); s.sig = undefined; drawOverlays(); commit(); };
+        const h = document.createElement("div"); h.className = "mark-h"; m.append(del, h);
         m.onpointerdown = (ev) => {
-          if (ev.target === h) return;
+          if (ev.target === h || ev.target === del) return;
           ev.stopPropagation(); m.setPointerCapture(ev.pointerId);
           const sx = ev.clientX, sy = ev.clientY, ox = sm.x, oy = sm.y;
           m.onpointermove = (mv) => {
@@ -405,11 +651,11 @@ import Seo from "../components/Seo.astro";
         };
         h.onpointerdown = (ev) => {
           ev.stopPropagation(); h.setPointerCapture(ev.pointerId);
-          const sx = ev.clientX, ow = sm.w;
+          const sx = ev.clientX, sy = ev.clientY, ow = sm.w, oh = sm.h;
           h.onpointermove = (mv) => {
             const r = host.getBoundingClientRect();
-            sm.w = Math.max(0.08, Math.min(0.8, ow + ((mv.clientX - sx) * 2) / r.width));
-            sm.h = sm.w / sigAspect;
+            sm.w = Math.max(0.06, Math.min(0.85, ow + ((mv.clientX - sx) * 2) / r.width));
+            sm.h = Math.max(0.03, Math.min(0.85, oh + ((mv.clientY - sy) * 2) / r.height));
             m.style.width = (sm.w * 100) + "%"; m.style.height = (sm.h * 100) + "%";
           };
           h.onpointerup = () => { h.onpointermove = null; h.onpointerup = null; commit(); };
@@ -418,18 +664,24 @@ import Seo from "../components/Seo.astro";
       layer.append(m);
     }
 
-    // Live Stamp preview (watermark + page numbers)
+    // Live Stamp & Header/Footer preview
     const wmText = ($("wm-txt") as HTMLInputElement).value.trim();
     if (wmText) {
-      const wm = document.createElement("div");
-      wm.className = "sv-wm"; wm.dir = "auto"; wm.style.opacity = String(wmOpacity); wm.textContent = wmText;
+      const wm = document.createElement("div"); wm.className = "sv-wm"; wm.dir = "auto"; wm.style.opacity = String(wmOpacity); wm.textContent = wmText;
       layer.append(wm);
     }
-    if (($("pg-nums") as HTMLInputElement).checked && !deleted.has(pNum)) {
-      const keepIdx = Array.from({ length: pNum }, (_, i) => i + 1).filter((k) => !deleted.has(k)).length;
-      const keepTot = Array.from({ length: numPages }, (_, i) => i + 1).filter((k) => !deleted.has(k)).length;
-      const pn = document.createElement("div");
-      pn.className = "sv-pnum"; pn.textContent = `${keepIdx} / ${Math.max(1, keepTot)}`;
+    const hfText = ($("hf-txt") as HTMLInputElement).value.trim();
+    if (hfText) {
+      const hf = document.createElement("div");
+      hf.style.cssText = "position:absolute;left:4%;top:2%;font:600 .7rem/1 var(--ui);color:rgb(64 64 64);pointer-events:none";
+      hf.textContent = hfText;
+      layer.append(hf);
+    }
+    if (($("pg-nums") as HTMLInputElement).checked && !s.deleted) {
+      const pIdx = slots.indexOf(s);
+      const keepIdx = slots.slice(0, pIdx + 1).filter((k) => !k.deleted).length;
+      const keepTot = slots.filter((k) => !k.deleted).length;
+      const pn = document.createElement("div"); pn.className = "sv-pnum"; pn.textContent = `${keepIdx} / ${Math.max(1, keepTot)}`;
       layer.append(pn);
     }
   }
@@ -437,33 +689,33 @@ import Seo from "../components/Seo.astro";
   function svRefreshOverlays() {
     if (!svOn) return;
     sv.querySelectorAll<HTMLElement>(".svp[data-r='1']").forEach((el) => {
-      const n = +el.dataset.n!;
-      el.classList.toggle("del", deleted.has(n));
-      renderOverlaysInto(n, el.querySelector(".draw-svg")!, el.querySelector(".sv-layer") as HTMLElement, el, false);
+      const n = +el.dataset.n!, s = slots[n - 1];
+      if (!s) return;
+      el.classList.toggle("del", s.deleted);
+      renderOverlaysInto(s, el.querySelector(".draw-svg")!, el.querySelector(".sv-layer") as HTMLElement, el, false);
     });
   }
 
   function drawOverlays() {
+    const s = curSlot(); if (!s) return;
     updateCropRect();
-    renderOverlaysInto(page, $("svg"), $("layer"), $("pv"), true);
+    renderOverlaysInto(s, $("svg"), $("layer"), $("pv"), true);
     svRefreshOverlays();
   }
 
-  // Crop touch handles (8 handles + drag box)
+  // Crop touch handles
   const cropRect = $("crop-rect");
   let cDrag: { d: string; sx: number; sy: number; orig: Crop } | null = null;
   cropRect.addEventListener("pointerdown", (e) => {
+    const s = curSlot(); if (!s) return;
     const t = e.target as HTMLElement;
-    const d = t.dataset.d || "move";
-    e.stopPropagation();
-    cropRect.setPointerCapture(e.pointerId);
-    cDrag = { d, sx: e.clientX, sy: e.clientY, orig: { ...getCrop(page) } };
+    e.stopPropagation(); cropRect.setPointerCapture(e.pointerId);
+    cDrag = { d: t.dataset.d || "move", sx: e.clientX, sy: e.clientY, orig: { ...s.crop } };
   });
   cropRect.addEventListener("pointermove", (e) => {
-    if (!cDrag) return;
+    const s = curSlot(); if (!cDrag || !s) return;
     const r = $("pv").getBoundingClientRect();
-    const dx = ((e.clientX - cDrag.sx) / r.width) * 100;
-    const dy = ((e.clientY - cDrag.sy) / r.height) * 100;
+    const dx = ((e.clientX - cDrag.sx) / r.width) * 100, dy = ((e.clientY - cDrag.sy) / r.height) * 100;
     const o = cDrag.orig, next = { ...o };
     const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
     if (cDrag.d === "move") {
@@ -476,15 +728,13 @@ import Seo from "../components/Seo.astro";
       if (cDrag.d.includes("w")) next.l = clamp(o.l + dx, 90 - o.r);
       if (cDrag.d.includes("e")) next.r = clamp(o.r - dx, 90 - o.l);
     }
-    crops.set(page, next);
-    updateCropRect();
+    s.crop = next; updateCropRect();
   });
   cropRect.addEventListener("pointerup", () => { cDrag = null; });
   cropRect.addEventListener("pointercancel", () => { cDrag = null; });
-
-  $("cr-5").onclick = () => { crops.set(page, { t: 5, b: 5, l: 5, r: 5 }); updateCropRect(); };
-  $("cr-10").onclick = () => { crops.set(page, { t: 10, b: 10, l: 10, r: 10 }); updateCropRect(); };
-  $("cr-reset").onclick = () => { crops.set(page, { t: 0, b: 0, l: 0, r: 0 }); updateCropRect(); };
+  $("cr-5").onclick = () => { if (curSlot()) { curSlot().crop = { t: 5, b: 5, l: 5, r: 5 }; updateCropRect(); } };
+  $("cr-10").onclick = () => { if (curSlot()) { curSlot().crop = { t: 10, b: 10, l: 10, r: 10 }; updateCropRect(); } };
+  $("cr-reset").onclick = () => { if (curSlot()) { curSlot().crop = { t: 0, b: 0, l: 0, r: 0 }; updateCropRect(); } };
 
   // Tab switching
   const pv = $("pv");
@@ -494,276 +744,457 @@ import Seo from "../components/Seo.astro";
   }
   document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((b) => {
     b.onclick = () => {
-      tab = b.dataset.tab as any;
+      tab = b.dataset.tab as any; selAnnIdx = null;
       document.querySelectorAll<HTMLButtonElement>("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
       document.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));
-      if (tab !== "pages") setSelMode(false);
-      if (svOn && (tab === "annotate" || tab === "sign" || tab === "crop" || tab === "redact")) {
-        svOff(); zoomLvl = 1; $("pv").style.width = ""; $("pv").classList.remove("zoom"); $("zoom").textContent = "2× Zoom"; renderPage();
+      if (tab === "annotate" && amode === "edit") setSelMode(true);
+      else if (tab !== "pages") setSelMode(false);
+      if (svOn && (tab === "annotate" || tab === "insert" || tab === "sign" || tab === "crop" || tab === "redact")) {
+        svOff(); setZoom(1); renderPage();
       }
-      pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text"));
+      pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text" && amode !== "edit"));
       const hints: Record<string, string> = {
-        pages: "Rotate, delete pages, or tap Thumbnails to jump.",
-        annotate: "Tap page to place text (tap note to edit), or drag to draw.",
+        pages: "Rotate, reorder, duplicate, insert blank, or append another PDF.",
+        annotate: amode === "edit" ? "Tap any existing PDF text on the page to edit it inline." : "Tap page to place text/link, or drag to draw.",
+        insert: "Upload an image/logo or tap a quick stamp to place it on the page.",
         sign: "Draw, type or upload a signature, then tap + Place.",
         crop: "Drag the red handles on the page to trim margins.",
         redact: "Drag boxes over sensitive text; tap a box to remove.",
-        stamp: "Type a watermark and toggle page numbers.",
+        stamp: "Add watermark, header/footer, or page numbers. Save or load presets.",
+        pro: "Run offline OCR on scanned pages, compare two PDFs, or manage bookmarks.",
       };
-      $("mode-hint").textContent = hints[tab];
+      $("mode-hint").textContent = hints[tab] || "";
       updateCropRect();
     };
   });
 
   // Pages controls
   const refreshPageOrSv = async () => {
-    if (svOn) {
-      const el = sv.querySelector<HTMLElement>(`.svp[data-n="${page}"]`);
-      if (el) { el.classList.toggle("del", deleted.has(page)); svRelease(el); await svRender(el); }
-      svRefreshOverlays();
-      $("del-pg").textContent = deleted.has(page) ? "Restore page" : "Delete page";
-    } else {
-      await renderPage();
-    }
+    thumbsLoaded = false;
+    if (!$("thumbs").hidden) await buildThumbs();
+    if (svOn) { await svBuild(); sv.querySelector(`.svp[data-n="${page}"]`)?.scrollIntoView({ block: "start" }); }
+    else await renderPage();
   };
-  $("rot-l").onclick = () => { rotDelta.set(page, ((rotDelta.get(page) || 0) - 90) % 360); refreshPageOrSv(); };
-  $("rot-r").onclick = () => { rotDelta.set(page, ((rotDelta.get(page) || 0) + 90) % 360); refreshPageOrSv(); };
-  $("del-pg").onclick = () => { if (deleted.has(page)) deleted.delete(page); else deleted.add(page); refreshPageOrSv(); };
-  const toggleThumbs = async () => {
-    const st = $("thumbs");
-    st.hidden = !st.hidden;
-    if (!st.hidden) await buildThumbs();
+  $("rot-l").onclick = () => { if (curSlot()) { curSlot().rot = (curSlot().rot - 90) % 360; refreshPageOrSv(); } };
+  $("rot-r").onclick = () => { if (curSlot()) { curSlot().rot = (curSlot().rot + 90) % 360; refreshPageOrSv(); } };
+  $("mv-l").onclick = () => {
+    if (page <= 1) return;
+    [slots[page - 2], slots[page - 1]] = [slots[page - 1], slots[page - 2]];
+    page--; refreshPageOrSv();
   };
+  $("mv-r").onclick = () => {
+    if (page >= slots.length) return;
+    [slots[page - 1], slots[page]] = [slots[page], slots[page - 1]];
+    page++; refreshPageOrSv();
+  };
+  $("dup-pg").onclick = () => {
+    const s = curSlot(); if (!s) return;
+    const copy = structuredClone(s); copy.id = nextSlotId++;
+    slots.splice(page, 0, copy); page++; refreshPageOrSv();
+  };
+  $("add-blank").onclick = () => {
+    slots.splice(page, 0, mkSlot(0, 1, "blank"));
+    page++; refreshPageOrSv();
+  };
+  $("add-pdf-btn").onclick = () => $("add-pdf-in").click();
+  ($("add-pdf-in") as HTMLInputElement).onchange = (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (f) appendPdf(f);
+    (e.target as HTMLInputElement).value = "";
+  };
+  $("pv-del").onclick = (e) => { e.stopPropagation(); if (curSlot()) { curSlot().deleted = !curSlot().deleted; refreshPageOrSv(); } };
+  const toggleThumbs = async () => { const st = $("thumbs"); st.hidden = !st.hidden; if (!st.hidden) await buildThumbs(); };
   $("thumbs-btn").onclick = toggleThumbs;
-  $("pnum-btn").onclick = toggleThumbs;
 
-  // Annotate controls
+  // Annotate & Inline Edit controls
   document.querySelectorAll<HTMLButtonElement>("[data-amode]").forEach((b) => {
     b.onclick = () => {
       amode = b.dataset.amode as any;
-      setSelMode(false);
+      setSelMode(amode === "edit");
       document.querySelectorAll<HTMLButtonElement>("[data-amode]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text"));
+      pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text" && amode !== "edit"));
+      $("mode-hint").textContent = amode === "edit" ? "Tap any existing PDF text on the page to edit it inline." : "Tap page to place text/link, or drag to draw.";
     };
   });
-  document.querySelectorAll<HTMLButtonElement>("#acolors .swatch").forEach((s) => {
-    s.onclick = () => {
-      acolor = s.dataset.c!;
-      document.querySelectorAll<HTMLButtonElement>("#acolors .swatch").forEach((x) => x.setAttribute("aria-pressed", String(x === s)));
+  $("ins-img-btn").onclick = () => $("ins-img-in").click();
+  ($("ins-img-in") as HTMLInputElement).onchange = (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    const s = curSlot();
+    if (!f || !s) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const w = 0.28, h = Math.min(0.6, (w * im.height) / Math.max(1, im.width) * 0.75);
+        s.anns.push({ kind: "img", x: 0.36, y: 0.36, w, h, dataUrl: r.result as string });
+        drawOverlays(); commit();
+      };
+      im.src = r.result as string;
     };
+    r.readAsDataURL(f);
+    (e.target as HTMLInputElement).value = "";
+  };
+  document.querySelectorAll<HTMLButtonElement>("[data-qstamp]").forEach((b) => {
+    b.onclick = () => {
+      const s = curSlot(); if (!s) return;
+      const raw = b.dataset.qstamp!;
+      const txt = raw === "__DATE__" ? new Date().toLocaleDateString() : raw;
+      s.anns.push({ kind: "text", x: 0.35, y: 0.15, text: txt, color: raw === "CONFIDENTIAL" ? "#dc2626" : raw === "PAID" ? "#16a34a" : "#111827", size: 22 });
+      drawOverlays(); commit();
+    };
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("#acolors .swatch").forEach((s) => {
+    s.onclick = () => { acolor = s.dataset.c!; document.querySelectorAll<HTMLButtonElement>("#acolors .swatch").forEach((x) => x.setAttribute("aria-pressed", String(x === s))); };
   });
   document.querySelectorAll<HTMLButtonElement>("#asz-pills button").forEach((b) => {
-    b.onclick = () => {
-      asize = +b.dataset.sz!;
-      document.querySelectorAll<HTMLButtonElement>("#asz-pills button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    };
+    b.onclick = () => { asize = +b.dataset.sz!; document.querySelectorAll<HTMLButtonElement>("#asz-pills button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); };
   });
   document.querySelectorAll<HTMLButtonElement>("#wm-op-pills button").forEach((b) => {
-    b.onclick = () => {
-      wmOpacity = +b.dataset.op!;
-      document.querySelectorAll<HTMLButtonElement>("#wm-op-pills button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      drawOverlays();
-    };
+    b.onclick = () => { wmOpacity = +b.dataset.op!; document.querySelectorAll<HTMLButtonElement>("#wm-op-pills button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawOverlays(); };
   });
   $("wm-txt").addEventListener("input", drawOverlays);
+  $("hf-txt").addEventListener("input", drawOverlays);
   $("pg-nums").addEventListener("change", drawOverlays);
   $("sig-all").addEventListener("change", drawOverlays);
-  $("aundo").onclick = () => { getAnns(page).pop(); drawOverlays(); };
-  $("aclr").onclick = () => { anns.set(page, []); drawOverlays(); };
-  $("red-clr").onclick = () => { redacts.set(page, []); drawOverlays(); };
+  $("aundo").onclick = () => { curSlot()?.anns.pop(); drawOverlays(); };
+  $("aclr").onclick = () => { if (curSlot()) { curSlot().anns = []; drawOverlays(); } };
+  $("red-pick").addEventListener("input", () => { ($("red-col") as HTMLSelectElement).value = "custom"; });
+  $("red-clr").onclick = () => { if (curSlot()) { curSlot().reds = []; drawOverlays(); } };
+
+  // Stamp Presets
+  $("stamp-save").onclick = () => {
+    try {
+      localStorage.setItem("zehnix-studio-stamp", JSON.stringify({
+        wm: ($("wm-txt") as HTMLInputElement).value,
+        hf: ($("hf-txt") as HTMLInputElement).value,
+        op: wmOpacity,
+        pn: ($("pg-nums") as HTMLInputElement).checked,
+      }));
+      dispatchEvent(new CustomEvent("zx-toast", { detail: { msg: "Stamp preset saved." } }));
+    } catch {}
+  };
+  $("stamp-load").onclick = () => {
+    try {
+      const p = JSON.parse(localStorage.getItem("zehnix-studio-stamp") || "null");
+      if (!p) return;
+      ($("wm-txt") as HTMLInputElement).value = p.wm || "";
+      ($("hf-txt") as HTMLInputElement).value = p.hf || "";
+      if (typeof p.op === "number") wmOpacity = p.op;
+      ($("pg-nums") as HTMLInputElement).checked = Boolean(p.pn);
+      drawOverlays(); commit();
+    } catch {}
+  };
+
+  // Inline PDF Text Edit handler on TextLayer
+  $("tl").addEventListener("click", async (e) => {
+    if (tab !== "annotate" || amode !== "edit") return;
+    const sp = (e.target as HTMLElement).closest("span");
+    if (!sp || !sp.textContent?.trim()) return;
+    e.stopPropagation();
+    const r = pv.getBoundingClientRect(), sr = sp.getBoundingClientRect();
+    const nv = await askText("Edit PDF text", sp.textContent);
+    if (nv === null) return;
+    const s = curSlot(); if (!s) return;
+    s.anns.push({
+      kind: "edit",
+      x: Math.max(0, (sr.left - r.left) / r.width),
+      y: Math.max(0, (sr.top - r.top) / r.height),
+      w: Math.max(0.03, sr.width / r.width),
+      h: Math.max(0.02, sr.height / r.height),
+      text: nv,
+      color: "#111827",
+      size: Math.max(10, Math.round((sr.height / r.height) * 600)),
+    });
+    drawOverlays(); commit();
+  });
 
   // Canvas drag for annotate / redact
   let drag: any = null;
+  const pvPtrs = new Map<number, { x: number; y: number }>();
+  let pvPinchD = 0, pvPinchZ = 1, pvPinchLock = false;
   pv.addEventListener("pointerdown", (e) => {
-    if ((e.target as HTMLElement).closest(".ann-item,.mark,.red-box,.crop-rect")) return;
-    if (tab !== "annotate" && tab !== "redact") return;
+    if ((e.target as HTMLElement).closest(".ann-item,.pdf-edit,.link-mark,.mark,.mark-del,.mark-h,.red-box,.crop-rect,.ann-del,.pv-del")) return;
+    selAnnIdx = null;
+    const s = curSlot(); if (!s) return;
+    pvPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pvPtrs.size >= 2) {
+      if (drag) {
+        if (tab === "redact") s.reds.pop();
+        else if (drag.item) { const idx = s.anns.indexOf(drag.item); if (idx >= 0) s.anns.splice(idx, 1); }
+        drag = null; drawOverlays();
+      }
+      pvPinchLock = true;
+      const pts = [...pvPtrs.values()];
+      pvPinchD = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      pvPinchZ = zoomLvl;
+      return;
+    }
+    if (pvPinchLock) return;
     const r = pv.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
 
+
+    if (tab !== "annotate" && tab !== "redact") return;
+    if (tab === "annotate" && amode === "edit") return;
+
     if (tab === "annotate" && amode === "text") {
       const txt = ($("atxt") as HTMLInputElement).value.trim() || "Note";
-      getAnns(page).push({ kind: "text", x, y, text: txt, color: acolor, size: asize });
-      drawOverlays();
-      return;
+      s.anns.push({ kind: "text", x, y, text: txt, color: acolor, size: asize });
+      drawOverlays(); return;
+    }
+    if (tab === "annotate" && amode === "link") {
+      const raw = ($("atxt") as HTMLInputElement).value.trim();
+      const url = /^https?:\/\//i.test(raw) ? raw : "https://" + (raw || "example.com");
+      s.anns.push({ kind: "link", x, y, w: 0.22, h: 0.04, url });
+      drawOverlays(); commit(); return;
     }
 
     pv.setPointerCapture(e.pointerId);
     if (tab === "redact") {
-      const rb: RedBox = { x, y, w: 0.01, h: 0.01, color: ($("red-col") as HTMLSelectElement).value };
-      getReds(page).push(rb);
-      drag = { kind: "box", item: rb, sx: x, sy: y };
+      const rv = ($("red-col") as HTMLSelectElement).value;
+      const rcol = rv === "custom" ? ($("red-pick") as HTMLInputElement).value : rv;
+      const rb: RedBox = { x, y, w: 0.01, h: 0.01, color: rcol };
+      s.reds.push(rb); drag = { kind: "box", item: rb, sx: x, sy: y };
     } else if (amode === "pen") {
       const item: Ann = { kind: "pen", pts: [[x, y]], color: acolor, size: asize };
-      getAnns(page).push(item);
-      drag = { kind: "pen", item };
+      s.anns.push(item); drag = { kind: "pen", item };
     } else {
       const item: Ann = { kind: amode, x, y, w: 0.01, h: 0.01, color: acolor };
-      getAnns(page).push(item);
-      drag = { kind: "box", item, sx: x, sy: y };
+      s.anns.push(item); drag = { kind: "box", item, sx: x, sy: y };
     }
     drawOverlays();
   });
 
   pv.addEventListener("pointermove", (e) => {
-    if (!drag) return;
+    if (pvPtrs.has(e.pointerId)) pvPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pvPtrs.size >= 2) {
+      const pts = [...pvPtrs.values()];
+      setZoom(pvPinchZ * ((Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1) / pvPinchD));
+      return;
+    }
+    if (!drag || pvPinchLock) return;
     const r = pv.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
     if (drag.kind === "pen") drag.item.pts.push([x, y]);
     else {
       drag.item.x = Math.min(drag.sx, x); drag.item.y = Math.min(drag.sy, y);
-      drag.item.w = Math.max(0.01, Math.abs(x - drag.sx));
-      drag.item.h = Math.max(0.01, Math.abs(y - drag.sy));
+      drag.item.w = Math.max(0.01, Math.abs(x - drag.sx)); drag.item.h = Math.max(0.01, Math.abs(y - drag.sy));
     }
     drawOverlays();
   });
-  pv.addEventListener("pointerup", () => { drag = null; });
-  pv.addEventListener("pointercancel", () => { drag = null; });
+  const endPvPtr = (e: PointerEvent) => { pvPtrs.delete(e.pointerId); if (pvPtrs.size === 0) pvPinchLock = false; drag = null; };
+  pv.addEventListener("pointerup", endPvPtr);
+  pv.addEventListener("pointercancel", endPvPtr);
 
   // Signature creation
   function setSig(url: string, aspect = 2.5) {
     sigDataUrl = url; sigAspect = aspect;
     ($("sig-place") as HTMLButtonElement).disabled = false;
-    sigs.set(page, { x: 0.72, y: 0.8, w: 0.28, h: 0.28 / sigAspect });
+    if (curSlot()) curSlot().sig = { x: 0.72, y: 0.8, w: 0.28, h: 0.28 / sigAspect };
     drawOverlays();
   }
-
   const sigDlg = $("sig-dlg") as HTMLDialogElement, pad = $("pad") as HTMLCanvasElement;
   let padCtx: CanvasRenderingContext2D | null = null, drawing = false;
   $("sig-draw-btn").onclick = () => {
-    sigDlg.showModal();
-    pad.width = pad.clientWidth * 2; pad.height = pad.clientHeight * 2;
-    padCtx = pad.getContext("2d")!;
-    padCtx.lineCap = "round"; padCtx.lineJoin = "round";
+    sigDlg.showModal(); pad.width = pad.clientWidth * 2; pad.height = pad.clientHeight * 2;
+    padCtx = pad.getContext("2d")!; padCtx.lineCap = "round"; padCtx.lineJoin = "round";
     padCtx.lineWidth = 6; padCtx.strokeStyle = "#111827";
   };
   pad.onpointerdown = (e) => {
-    if (!padCtx) return;
-    drawing = true; pad.setPointerCapture(e.pointerId);
-    const r = pad.getBoundingClientRect();
-    padCtx.beginPath();
+    if (!padCtx) return; drawing = true; pad.setPointerCapture(e.pointerId);
+    const r = pad.getBoundingClientRect(); padCtx.beginPath();
     padCtx.moveTo(((e.clientX - r.left) / r.width) * pad.width, ((e.clientY - r.top) / r.height) * pad.height);
   };
   pad.onpointermove = (e) => {
-    if (!drawing || !padCtx) return;
-    const r = pad.getBoundingClientRect();
-    padCtx.lineTo(((e.clientX - r.left) / r.width) * pad.width, ((e.clientY - r.top) / r.height) * pad.height);
-    padCtx.stroke();
+    if (!drawing || !padCtx) return; const r = pad.getBoundingClientRect();
+    padCtx.lineTo(((e.clientX - r.left) / r.width) * pad.width, ((e.clientY - r.top) / r.height) * pad.height); padCtx.stroke();
   };
   pad.onpointerup = () => (drawing = false);
   $("pad-clr").onclick = () => padCtx?.clearRect(0, 0, pad.width, pad.height);
   $("pad-cancel").onclick = () => sigDlg.close();
-  $("pad-ok").onclick = () => {
-    setSig(pad.toDataURL("image/png"), pad.width / Math.max(1, pad.height));
-    sigDlg.close();
-    commit();
-  };
-
+  $("pad-ok").onclick = () => { setSig(pad.toDataURL("image/png"), pad.width / Math.max(1, pad.height)); sigDlg.close(); commit(); };
   $("sig-up-btn").onclick = () => $("sig-file").click();
   ($("sig-file") as HTMLInputElement).onchange = (e) => {
-    const f = (e.target as HTMLInputElement).files?.[0];
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = () => {
-      const img = new Image();
-      img.onload = () => setSig(r.result as string, img.width / Math.max(1, img.height));
-      img.src = r.result as string;
-    };
+    const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => setSig(r.result as string, img.width / Math.max(1, img.height)); img.src = r.result as string; };
     r.readAsDataURL(f);
   };
-
   $("sig-type-btn").onclick = () => {
     const txt = ($("sig-type") as HTMLInputElement).value.trim() || "Signature";
     const c = document.createElement("canvas"), x = c.getContext("2d")!;
-    const font = 'italic 600 84px Georgia, "Noto Nastaliq Urdu", serif';
-    x.font = font;
+    const font = 'italic 600 84px Georgia, "Noto Nastaliq Urdu", serif'; x.font = font;
     const tw = Math.min(560, Math.max(120, Math.ceil(x.measureText(txt).width)));
-    c.width = tw + 48; c.height = 160;
-    x.fillStyle = "#111827"; x.font = font; x.textBaseline = "middle"; x.textAlign = "center";
+    c.width = tw + 48; c.height = 160; x.fillStyle = "#111827"; x.font = font; x.textBaseline = "middle"; x.textAlign = "center";
     x.fillText(txt, c.width / 2, c.height / 2, tw);
-    setSig(c.toDataURL("image/png"), c.width / c.height);
-    commit();
+    setSig(c.toDataURL("image/png"), c.width / c.height); commit();
   };
+  $("sig-place").onclick = () => { if (sigDataUrl && curSlot()) { curSlot().sig = { x: 0.72, y: 0.8, w: 0.28, h: 0.28 / sigAspect }; drawOverlays(); } };
+  $("sig-clear").onclick = () => { if (curSlot()) { delete curSlot().sig; drawOverlays(); } };
 
-  $("sig-place").onclick = () => {
-    if (!sigDataUrl) return;
-    sigs.set(page, { x: 0.72, y: 0.8, w: 0.28, h: 0.28 / sigAspect });
-    drawOverlays();
-  };
-  $("sig-clear").onclick = () => { sigs.delete(page); drawOverlays(); };
-
-  $("zoom").onclick = () => {
-    const z = pv.classList.toggle("zoom");
-    $("zoom").textContent = z ? "1× Fit" : "2× Zoom";
-    zoomed = z; renderPage();
-  };
+  // Page jump & prev/next
   $("prev").onclick = () => { if (page > 1) { page--; renderPage(); } };
-  $("next").onclick = () => { if (page < numPages) { page++; renderPage(); } };
+  $("next").onclick = () => { if (page < slots.length) { page++; renderPage(); } };
+  ($("pjump") as HTMLInputElement).onchange = (e) => {
+    const v = Math.max(1, Math.min(slots.length, Math.round(Number((e.target as HTMLInputElement).value) || 1)));
+    page = v;
+    if (svOn) sv.querySelector(`.svp[data-n="${page}"]`)?.scrollIntoView({ block: "start" });
+    else renderPage();
+  };
+
+  // Document Search (Ctrl+F)
+  let findMatches: number[] = [], findIdx = 0, findQuery = "";
+  function highlightFindMatches() {
+    if (!findQuery) return;
+    $("tl").querySelectorAll("span").forEach((sp) => {
+      sp.classList.toggle("hl-match", (sp.textContent || "").toLowerCase().includes(findQuery));
+    });
+  }
+  async function runFind(q: string) {
+    findQuery = q.trim().toLowerCase(); findMatches = []; findIdx = 0;
+    if (!findQuery) { $("find-cnt").textContent = "0 / 0"; highlightFindMatches(); return; }
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i]; if (s.kind === "blank") continue;
+      const pg = await sources[s.srcId].pj.getPage(s.srcPage);
+      const tc = await pg.getTextContent();
+      const full = tc.items.map((it: any) => it.str).join(" ").toLowerCase();
+      pg.cleanup();
+      if (full.includes(findQuery)) findMatches.push(i + 1);
+    }
+    $("find-cnt").textContent = findMatches.length ? `1 / ${findMatches.length}` : "0 / 0";
+    if (findMatches.length) { page = findMatches[0]; await renderPage(); }
+    else highlightFindMatches();
+  }
+  $("find-btn").onclick = () => {
+    const fb = $("find-bar"); fb.hidden = !fb.hidden;
+    $("find-btn").setAttribute("aria-pressed", String(!fb.hidden));
+    if (!fb.hidden) ($("find-in") as HTMLInputElement).focus();
+  };
+  $("find-close").onclick = () => { $("find-bar").hidden = true; $("find-btn").setAttribute("aria-pressed", "false"); findQuery = ""; highlightFindMatches(); };
+  $("find-in").addEventListener("input", (e) => runFind((e.target as HTMLInputElement).value));
+  $("find-next").onclick = async () => { if (!findMatches.length) return; findIdx = (findIdx + 1) % findMatches.length; $("find-cnt").textContent = `${findIdx + 1} / ${findMatches.length}`; page = findMatches[findIdx]; await renderPage(); };
+  $("find-prev").onclick = async () => { if (!findMatches.length) return; findIdx = (findIdx - 1 + findMatches.length) % findMatches.length; $("find-cnt").textContent = `${findIdx + 1} / ${findMatches.length}`; page = findMatches[findIdx]; await renderPage(); };
+
+
+  // Side-by-side Document Compare
+  $("cmp-open").onclick = () => ($("cmp-dlg") as HTMLDialogElement).showModal();
+  $("cmp-close").onclick = () => ($("cmp-dlg") as HTMLDialogElement).close();
+  ($("cmp-file") as HTMLInputElement).onchange = async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0]; if (!f || !curSlot()) return;
+    try {
+      const cmpPj = await openPdf(await f.arrayBuffer());
+      const p = Math.min(page, cmpPj.numPages);
+      $("cmp-pg").textContent = `Page ${p} vs ${cmpPj.numPages}`;
+      const c1 = $("cmp-c1") as HTMLCanvasElement, c2 = $("cmp-c2") as HTMLCanvasElement;
+      const s = curSlot();
+      let t1 = "", t2 = "";
+      if (s.kind === "pdf") {
+        const pg1 = await sources[s.srcId].pj.getPage(s.srcPage), vp1 = pg1.getViewport({ scale: 0.7 });
+        c1.width = Math.round(vp1.width); c1.height = Math.round(vp1.height);
+        await pg1.render({ canvasContext: c1.getContext("2d")!, viewport: vp1 } as any).promise;
+        t1 = (await pg1.getTextContent()).items.map((x: any) => x.str).join(" "); pg1.cleanup();
+      }
+      const pg2 = await cmpPj.getPage(p), vp2 = pg2.getViewport({ scale: 0.7 });
+      c2.width = Math.round(vp2.width); c2.height = Math.round(vp2.height);
+      await pg2.render({ canvasContext: c2.getContext("2d")!, viewport: vp2 } as any).promise;
+      t2 = (await pg2.getTextContent()).items.map((x: any) => x.str).join(" "); pg2.cleanup();
+      cmpPj.destroy();
+      $("cmp-diff").textContent = t1.trim() === t2.trim()
+        ? "Text matches identically on this page."
+        : `Text differs — Current (${t1.split(/\s+/).length} words) vs Comparison (${t2.split(/\s+/).length} words).`;
+    } catch { $("cmp-diff").textContent = "Could not open comparison PDF."; }
+  };
+
+  // Bookmarks
+  function renderBookmarks() {
+    const list = $("bm-list"); list.textContent = "";
+    if (!bookmarks.length) { list.innerHTML = '<p class="mut" style="margin:0">No bookmarks yet.</p>'; return; }
+    bookmarks.forEach((b, idx) => {
+      const row = document.createElement("div"); row.className = "bm-item";
+      const goBtn = document.createElement("button"); goBtn.type = "button"; goBtn.className = "btn sm";
+      const pIdx = slots.findIndex((s) => s.id === b.slotId);
+      goBtn.textContent = `${b.title} (p.${pIdx >= 0 ? pIdx + 1 : "?"})`;
+      goBtn.onclick = () => { if (pIdx >= 0) { page = pIdx + 1; ($("bm-dlg") as HTMLDialogElement).close(); renderPage(); } };
+      const del = document.createElement("button"); del.type = "button"; del.className = "btn sm"; del.textContent = "✕";
+      del.onclick = () => { bookmarks.splice(idx, 1); renderBookmarks(); };
+      row.append(goBtn, del); list.append(row);
+    });
+  }
+  $("bm-open").onclick = () => { renderBookmarks(); ($("bm-dlg") as HTMLDialogElement).showModal(); };
+  $("bm-close").onclick = () => ($("bm-dlg") as HTMLDialogElement).close();
+  $("bm-add").onclick = () => {
+    const inp = $("bm-title") as HTMLInputElement;
+    const t = inp.value.trim() || `Page ${page}`;
+    if (curSlot()) bookmarks.push({ title: t, slotId: curSlot().id });
+    inp.value = ""; renderBookmarks(); commit();
+  };
+
+  // Unified Export Drawer
+  $("go").onclick = () => ($("export-dlg") as HTMLDialogElement).showModal();
+  $("exp-cancel").onclick = () => ($("export-dlg") as HTMLDialogElement).close();
+  $("exp-save").onclick = () => {
+    ($("export-dlg") as HTMLDialogElement).close();
+    exportPdf();
+  };
 
   async function exportPdf() {
-    if (!bytes || !pj) return;
+    if (!sources.length) return;
     err();
     const go = $("go") as HTMLButtonElement, bar = $("bar") as HTMLProgressElement, status = $("status");
     go.disabled = true; bar.hidden = false; bar.value = 0;
     status.textContent = "Building final PDF…";
     try {
-      const srcDoc = await PDFDocument.load(bytes.slice(0));
+      const srcDocs = await Promise.all(sources.map((s) => PDFDocument.load(s.bytes.slice(0), { ignoreEncryption: true })));
       const outDoc = await PDFDocument.create();
       const font = await outDoc.embedFont(StandardFonts.HelveticaBold);
       const wmText = ($("wm-txt") as HTMLInputElement).value.trim();
+      const hfText = ($("hf-txt") as HTMLInputElement).value.trim();
       const addNums = ($("pg-nums") as HTMLInputElement).checked;
       const cropAll = ($("cr-all") as HTMLInputElement).checked;
       const sigAll = ($("sig-all") as HTMLInputElement).checked;
-      const globalSig = sigs.get(page);
+      const globalSig = curSlot()?.sig;
 
       let sigImg: any = null;
-      if (sigDataUrl && (sigs.size > 0 || sigAll)) {
+      if (sigDataUrl && (slots.some((s) => s.sig) || sigAll)) {
         const sb = await fetch(sigDataUrl).then((r) => r.arrayBuffer());
         sigImg = sigDataUrl.includes("image/png") ? await outDoc.embedPng(sb) : await outDoc.embedJpg(sb);
       }
 
-      const keepPages = Array.from({ length: numPages }, (_, i) => i + 1).filter((p) => !deleted.has(p));
-      if (!keepPages.length) throw new Error("all-deleted");
+      const keepSlots = slots.filter((s) => !s.deleted);
+      if (!keepSlots.length) throw new Error("all-deleted");
 
-      for (let i = 0; i < keepPages.length; i++) {
-        const pNum = keepPages[i];
-        status.textContent = `Processing page ${i + 1} of ${keepPages.length}...`;
-        bar.value = i / keepPages.length;
-
-        const reds = getReds(pNum);
-        const rot = rotDelta.get(pNum) || 0;
+      for (let i = 0; i < keepSlots.length; i++) {
+        const s = keepSlots[i];
+        status.textContent = `Processing page ${i + 1} of ${keepSlots.length}…`;
+        bar.value = i / keepSlots.length;
         let outPg: any;
 
-        if (reds.length > 0) {
-          const pg = await pj.getPage(pNum);
-          const totalRot = ((pg.rotate || 0) + rot + 360) % 360;
+        if (s.kind === "blank") {
+          outPg = outDoc.addPage([595.28, 841.89]);
+        } else if (s.reds.length > 0) {
+          const pg = await sources[s.srcId].pj.getPage(s.srcPage);
+          const totalRot = ((pg.rotate || 0) + s.rot + 360) % 360;
           const v1 = pg.getViewport({ scale: 1, rotation: totalRot });
           const vp = pg.getViewport({ scale: 2.2, rotation: totalRot });
-          const c = document.createElement("canvas");
-          c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-          const ctx = c.getContext("2d")!;
-          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-          await pg.render({ canvasContext: ctx, viewport: vp } as any).promise;
-          pg.cleanup();
-          for (const rb of reds) {
-            ctx.fillStyle = rb.color;
-            ctx.fillRect(rb.x * c.width, rb.y * c.height, rb.w * c.width, rb.h * c.height);
-          }
+          const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          const ctx = c.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+          await pg.render({ canvasContext: ctx, viewport: vp } as any).promise; pg.cleanup();
+          for (const rb of s.reds) { ctx.fillStyle = rb.color; ctx.fillRect(rb.x * c.width, rb.y * c.height, rb.w * c.width, rb.h * c.height); }
           const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.92));
-          c.width = c.height = 0;
-          if (!blob) throw new Error("encode");
+          c.width = c.height = 0; if (!blob) throw new Error("encode");
           const img = await outDoc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
           outPg = outDoc.addPage([v1.width, v1.height]);
           outPg.drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
         } else {
-          const [copied] = await outDoc.copyPages(srcDoc, [pNum - 1]);
+          const [copied] = await outDoc.copyPages(srcDocs[s.srcId], [s.srcPage - 1]);
           outPg = outDoc.addPage(copied);
-          if (rot) outPg.setRotation(degrees((outPg.getRotation().angle + rot + 360) % 360));
+          if (s.rot) outPg.setRotation(degrees((outPg.getRotation().angle + s.rot + 360) % 360));
         }
 
-        const pgRot = reds.length > 0 ? 0 : ((outPg.getRotation().angle % 360) + 360) % 360;
-        const box = reds.length > 0 ? { x: 0, y: 0, ...outPg.getSize() } : outPg.getCropBox();
+        const pgRot = s.reds.length > 0 || s.kind === "blank" ? 0 : ((outPg.getRotation().angle % 360) + 360) % 360;
+        const box = s.reds.length > 0 || s.kind === "blank" ? { x: 0, y: 0, ...outPg.getSize() } : outPg.getCropBox();
         const visW = pgRot === 90 || pgRot === 270 ? box.height : box.width;
         const visH = pgRot === 90 || pgRot === 270 ? box.width : box.height;
         const visToPdf = (vx: number, vy: number) => {
@@ -773,37 +1204,54 @@ import Seo from "../components/Seo.astro";
           return { x: box.x + vx, y: box.y + vy };
         };
 
-        for (const a of getAnns(pNum)) {
-          const col = hexRgb(a.color);
+        for (const a of s.anns) {
           if (a.kind === "highlight" || a.kind === "box") {
-            const p1 = visToPdf(a.x * visW, (1 - a.y) * visH);
-            const p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
-            const rx = Math.min(p1.x, p2.x), ry = Math.min(p1.y, p2.y);
-            const rw = Math.abs(p2.x - p1.x), rh = Math.abs(p2.y - p1.y);
+            const col = hexRgb(a.color);
+            const p1 = visToPdf(a.x * visW, (1 - a.y) * visH), p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
+            const rx = Math.min(p1.x, p2.x), ry = Math.min(p1.y, p2.y), rw = Math.abs(p2.x - p1.x), rh = Math.abs(p2.y - p1.y);
             if (a.kind === "highlight") outPg.drawRectangle({ x: rx, y: ry, width: rw, height: rh, color: col, opacity: 0.35 });
             else outPg.drawRectangle({ x: rx, y: ry, width: rw, height: rh, borderColor: col, borderWidth: 2 });
           } else if (a.kind === "pen" && a.pts.length > 1) {
-            const th = Math.max(1.5, a.size * 0.16);
+            const col = hexRgb(a.color), th = Math.max(1.5, a.size * 0.16);
             for (let j = 1; j < a.pts.length; j++) {
-              const sPt = visToPdf(a.pts[j - 1][0] * visW, (1 - a.pts[j - 1][1]) * visH);
-              const ePt = visToPdf(a.pts[j][0] * visW, (1 - a.pts[j][1]) * visH);
-              outPg.drawLine({ start: sPt, end: ePt, thickness: th, color: col });
+              outPg.drawLine({ start: visToPdf(a.pts[j - 1][0] * visW, (1 - a.pts[j - 1][1]) * visH), end: visToPdf(a.pts[j][0] * visW, (1 - a.pts[j][1]) * visH), thickness: th, color: col });
             }
-          } else if (a.kind === "text") {
-            const fsz = Math.max(9, (a.size / 600) * visW);
+          } else if (a.kind === "text" || a.kind === "edit") {
+            const col = hexRgb(a.color), fsz = Math.max(9, (a.size / 600) * visW);
+            if (a.kind === "edit") {
+              const p1 = visToPdf(a.x * visW, (1 - a.y) * visH), p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
+              outPg.drawRectangle({ x: Math.min(p1.x, p2.x), y: Math.min(p1.y, p2.y), width: Math.abs(p2.x - p1.x), height: Math.abs(p2.y - p1.y), color: rgb(1, 1, 1) });
+            }
             if (needsImg(a.text)) {
               const t = await textPng(a.text, fsz, a.color), im = await outDoc.embedPng(t.bytes);
-              const iw = t.w * t.k, ih = t.h * t.k;
-              const pt = visToPdf(a.x * visW, (1 - a.y) * visH - ih * 0.85);
-              outPg.drawImage(im, { x: pt.x, y: pt.y, width: iw, height: ih, rotate: degrees(pgRot) });
+              const pt = visToPdf(a.x * visW, (1 - a.y) * visH - t.h * t.k * 0.85);
+              outPg.drawImage(im, { x: pt.x, y: pt.y, width: t.w * t.k, height: t.h * t.k, rotate: degrees(pgRot) });
             } else {
               const pt = visToPdf(a.x * visW, (1 - a.y) * visH - fsz);
               try { outPg.drawText(a.text, { x: pt.x, y: pt.y, size: fsz, font, color: col, rotate: degrees(pgRot) }); } catch {}
             }
+          } else if (a.kind === "img") {
+            try {
+              const ib = await fetch(a.dataUrl).then((r) => r.arrayBuffer());
+              const im = a.dataUrl.includes("image/png") ? await outDoc.embedPng(ib) : await outDoc.embedJpg(ib);
+              const p1 = visToPdf(a.x * visW, (1 - a.y) * visH), p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
+              const rx = Math.min(p1.x, p2.x), ry = Math.min(p1.y, p2.y), rw = Math.abs(p2.x - p1.x), rh = Math.abs(p2.y - p1.y);
+              outPg.drawImage(im, { x: rx, y: ry, width: rw, height: rh, rotate: degrees(pgRot) });
+            } catch {}
+          } else if (a.kind === "link") {
+            const p1 = visToPdf(a.x * visW, (1 - a.y) * visH), p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
+            const annot = outDoc.context.obj({
+              Type: "Annot", Subtype: "Link",
+              Rect: [Math.min(p1.x, p2.x), Math.min(p1.y, p2.y), Math.max(p1.x, p2.x), Math.max(p1.y, p2.y)],
+              Border: [0, 0, 0],
+              A: { Type: "Action", S: "URI", URI: PDFString.of(a.url) },
+            });
+            outPg.node.addAnnot(outDoc.context.register(annot));
           }
         }
 
-        const sm = sigs.get(pNum) || (sigAll ? globalSig : undefined);
+
+        const sm = s.sig || (sigAll ? globalSig : undefined);
         if (sm && sigImg) {
           const sw = sm.w * visW, sh = sm.h * visH;
           let cx = box.x + sm.x * box.width, cy = box.y + (1 - sm.y) * box.height, ox = -sw / 2, oy = -sh / 2;
@@ -814,14 +1262,12 @@ import Seo from "../components/Seo.astro";
         }
 
         if (wmText) {
-          const wsz = Math.max(24, visW * 0.08);
-          const totalAng = 35 + pgRot, rad = (totalAng * Math.PI) / 180, c = Math.cos(rad), sn = Math.sin(rad);
+          const wsz = Math.max(24, visW * 0.08), totalAng = 35 + pgRot, rad = (totalAng * Math.PI) / 180, c = Math.cos(rad), sn = Math.sin(rad);
           const center = visToPdf(visW * 0.5, visH * 0.5);
           if (needsImg(wmText)) {
             try {
               const t = await textPng(wmText, wsz, "#8c1a1a"), im = await outDoc.embedPng(t.bytes);
-              const iw = t.w * t.k, ih = t.h * t.k;
-              outPg.drawImage(im, { x: center.x - (iw / 2) * c + (ih / 2) * sn, y: center.y - (iw / 2) * sn - (ih / 2) * c, width: iw, height: ih, opacity: wmOpacity, rotate: degrees(totalAng) });
+              outPg.drawImage(im, { x: center.x - (t.w * t.k / 2) * c + (t.h * t.k / 2) * sn, y: center.y - (t.w * t.k / 2) * sn - (t.h * t.k / 2) * c, width: t.w * t.k, height: t.h * t.k, opacity: wmOpacity, rotate: degrees(totalAng) });
             } catch {}
           } else {
             try {
@@ -830,37 +1276,43 @@ import Seo from "../components/Seo.astro";
             } catch {}
           }
         }
+        if (hfText) {
+          const pt = visToPdf(24, visH - 22);
+          try { outPg.drawText(hfText, { x: pt.x, y: pt.y, size: 10, font, color: rgb(0.25, 0.25, 0.25), rotate: degrees(pgRot) }); } catch {}
+        }
         if (addNums) {
-          const label = `${i + 1} / ${keepPages.length}`;
-          const tw = font.widthOfTextAtSize(label, 10);
-          const pt = visToPdf((visW - tw) / 2, 18);
+          const label = `${i + 1} / ${keepSlots.length}`;
+          const tw = font.widthOfTextAtSize(label, 10), pt = visToPdf((visW - tw) / 2, 18);
           outPg.drawText(label, { x: pt.x, y: pt.y, size: 10, font, color: rgb(0.25, 0.25, 0.25), rotate: degrees(pgRot) });
         }
 
-        const cr = cropAll ? getCrop(page) : getCrop(pNum);
+        const cr = cropAll ? curSlot()?.crop || s.crop : s.crop;
         if (cr.t || cr.b || cr.l || cr.r) {
           let cl = cr.l / 100, crr = cr.r / 100, ct = cr.t / 100, cb = cr.b / 100;
           if (pgRot === 90) { const [ol, or, ot, ob] = [cl, crr, ct, cb]; cl = ob; crr = ot; ct = ol; cb = or; }
           else if (pgRot === 180) { const [ol, or, ot, ob] = [cl, crr, ct, cb]; cl = or; crr = ol; ct = ob; cb = ot; }
           else if (pgRot === 270) { const [ol, or, ot, ob] = [cl, crr, ct, cb]; cl = ot; crr = ob; ct = or; cb = ol; }
-          const nx = box.x + box.width * cl;
-          const ny = box.y + box.height * cb;
-          const nw = Math.max(20, box.width * (1 - cl - crr));
-          const nh = Math.max(20, box.height * (1 - ct - cb));
-          outPg.setCropBox(nx, ny, nw, nh);
-          outPg.setMediaBox(nx, ny, nw, nh);
+          const nx = box.x + box.width * cl, ny = box.y + box.height * cb, nw = Math.max(20, box.width * (1 - cl - crr)), nh = Math.max(20, box.height * (1 - ct - cb));
+          outPg.setCropBox(nx, ny, nw, nh); outPg.setMediaBox(nx, ny, nw, nh);
         }
 
-        bar.value = (i + 1) / keepPages.length;
+        bar.value = (i + 1) / keepSlots.length;
         await yieldUI();
       }
 
-      outBytes = await outDoc.save();
+      const useSmart = ($("exp-comp") as HTMLSelectElement).value === "smart";
+      outBytes = await outDoc.save({ useObjectStreams: useSmart });
+      const pw = ($("exp-pw") as HTMLInputElement).value;
+      if (pw) {
+        status.textContent = "Encrypting with AES-256…";
+        outBytes = await lock(new Uint8Array(outBytes), pw, { algo: "aes256" });
+      }
+
       const saved = await download(outBytes as BlobPart, base + "_studio.pdf", "application/pdf");
       if (saved) { savedHi = hi; fileStored = false; clearSession("studio-file"); clearSession("studio-state"); }
       status.textContent = "";
       if (saved) {
-        $("stats").textContent = `Exported ${keepPages.length} page${keepPages.length > 1 ? "s" : ""} (${fmt(outBytes.length)}).`;
+        $("stats").textContent = `Exported ${keepSlots.length} page${keepSlots.length > 1 ? "s" : ""} (${fmt(outBytes.length)}).`;
         $("res").hidden = false;
       }
     } catch (e: any) {
@@ -873,8 +1325,7 @@ import Seo from "../components/Seo.astro";
   }
 
   wireDrop($("drop"), $("file") as HTMLInputElement, (fs) => fs[0] && load(fs[0]));
-  $("reset").onclick = () => { bytes = null; outBytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
-  $("go").onclick = exportPdf;
+  $("reset").onclick = () => { sources.forEach((s) => s.pj?.destroy()); sources = []; slots = []; outBytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
   document.querySelectorAll<HTMLButtonElement>("[data-dest]").forEach((b) => {
     b.onclick = () => outBytes && handOff(outBytes as BlobPart, base + "_studio.pdf", "application/pdf", b.dataset.dest!);
   });
@@ -882,33 +1333,32 @@ import Seo from "../components/Seo.astro";
 
   // ---- undo/redo history, autosave recovery, shortcuts ----
   const snap = () => JSON.stringify({
-    r: [...rotDelta].filter(([, v]) => v !== 0).sort((a, b) => a[0] - b[0]), d: [...deleted].sort((a, b) => a - b),
-    c: [...crops].filter(([, v]) => v.t || v.b || v.l || v.r).sort((a, b) => a[0] - b[0]),
-    a: [...anns].filter(([, v]) => v.length).sort((a, b) => a[0] - b[0]), x: [...redacts].filter(([, v]) => v.length).sort((a, b) => a[0] - b[0]),
-    s: [...sigs].sort((a, b) => a[0] - b[0]),
-    w: ($("wm-txt") as HTMLInputElement).value, wo: wmOpacity, pn: ($("pg-nums") as HTMLInputElement).checked,
+    sl: slots, bm: bookmarks,
+    w: ($("wm-txt") as HTMLInputElement).value, hf: ($("hf-txt") as HTMLInputElement).value,
+    wo: wmOpacity, pn: ($("pg-nums") as HTMLInputElement).checked,
   });
   function restoreSnap(j: string) {
     const o = JSON.parse(j);
-    rotDelta.clear(); deleted.clear(); crops.clear(); anns.clear(); redacts.clear(); sigs.clear();
-    o.r.forEach(([k, v]: any) => rotDelta.set(k, v)); o.d.forEach((k: number) => deleted.add(k)); o.c.forEach(([k, v]: any) => crops.set(k, v));
-    o.a.forEach(([k, v]: any) => anns.set(k, v)); o.x.forEach(([k, v]: any) => redacts.set(k, v)); o.s.forEach(([k, v]: any) => sigs.set(k, v));
+    if (Array.isArray(o.sl)) slots = o.sl;
+    if (Array.isArray(o.bm)) bookmarks = o.bm;
     if (typeof o.w === "string") ($("wm-txt") as HTMLInputElement).value = o.w;
+    if (typeof o.hf === "string") ($("hf-txt") as HTMLInputElement).value = o.hf;
     if (typeof o.wo === "number") { wmOpacity = o.wo; document.querySelectorAll<HTMLButtonElement>("#wm-op-pills button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.op! === wmOpacity))); }
     if (typeof o.pn === "boolean") ($("pg-nums") as HTMLInputElement).checked = o.pn;
+    page = Math.max(1, Math.min(slots.length, page));
   }
   let hist: string[] = [], hi = -1, savedHi = -1, saveT: any, fileStored = true, curName = "document.pdf";
   const stateRec = (s: string) => ({ snap: s, sig: sigDataUrl, aspect: sigAspect });
   function updHist() { ($("gundo") as HTMLButtonElement).disabled = hi <= 0; ($("gredo") as HTMLButtonElement).disabled = hi >= hist.length - 1; }
   function resetHist(f: File) {
     hist = [snap()]; hi = 0; savedHi = 0; curName = f.name; fileStored = true; updHist();
-    saveSession("studio-file", { bytes, name: f.name }); saveSession("studio-state", stateRec(hist[0]));
+    saveSession("studio-file", { files: sources.map((s) => ({ bytes: s.bytes, name: s.name })) }); saveSession("studio-state", stateRec(hist[0]));
   }
   function commit() {
-    if (!pj || hi < 0) return;
+    if (!sources.length || hi < 0) return;
     const s = snap(); if (hist[hi] === s) return;
-    hist = hist.slice(0, hi + 1); hist.push(s); if (hist.length > 80) hist.shift(); hi = hist.length - 1; updHist();
-    if (!fileStored) { fileStored = true; saveSession("studio-file", { bytes, name: curName }); }
+    hist = hist.slice(0, hi + 1); hist.push(s); if (hist.length > 60) hist.shift(); hi = hist.length - 1; updHist();
+    if (!fileStored) { fileStored = true; saveSession("studio-file", { files: sources.map((s) => ({ bytes: s.bytes, name: s.name })) }); }
     clearTimeout(saveT); saveT = setTimeout(() => saveSession("studio-state", stateRec(s)), 700);
   }
   function jump(d: number) {
@@ -921,45 +1371,80 @@ import Seo from "../components/Seo.astro";
   $("gundo").onclick = () => jump(-1); $("gredo").onclick = () => jump(1); $("aundo").onclick = () => jump(-1);
   ["pointerup", "click", "change", "input"].forEach((ev) => $("tool").addEventListener(ev, () => setTimeout(commit, 0)));
   $("reset").addEventListener("click", () => { clearSession("studio-file"); clearSession("studio-state"); hist = []; hi = savedHi = -1; });
-  addEventListener("beforeunload", (e) => { if (pj && hi !== savedHi) { e.preventDefault(); e.returnValue = ""; } });
+  addEventListener("beforeunload", (e) => { if (sources.length && hi !== savedHi) { e.preventDefault(); e.returnValue = ""; } });
   addEventListener("keydown", (e) => {
-    if (!pj) return;
+    if (!sources.length) return;
     const t = e.target as HTMLElement, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (mod && k === "z" && !typing) { e.preventDefault(); jump(e.shiftKey ? 1 : -1); }
     else if (mod && k === "y" && !typing) { e.preventDefault(); jump(1); }
+    else if (mod && k === "f") { e.preventDefault(); $("find-btn").click(); }
     else if (mod && k === "s") { e.preventDefault(); $("go").click(); }
+    else if ((k === "delete" || k === "backspace") && !typing && selAnnIdx !== null && curSlot()) {
+      e.preventDefault(); curSlot().anns.splice(selAnnIdx, 1); selAnnIdx = null; drawOverlays(); commit();
+    }
     else if (!typing && !mod && k === "arrowright") $("next").click();
     else if (!typing && !mod && k === "arrowleft") $("prev").click();
   });
   loadSession("studio-file").then(async (f: any) => {
-    if (!f || location.search.includes("shared=1")) return;
+    if (!f || location.search.includes("shared=1") || sources.length) return;
     const st: any = await loadSession("studio-state");
-    dispatchEvent(new CustomEvent("zx-toast", { detail: { msg: `Continue editing ${f.name}?`, label: "Restore", fn: async () => {
-      await load(new File([f.bytes], f.name, { type: "application/pdf" }));
+    const list = Array.isArray(f.files) ? f.files : f.bytes ? [{ bytes: f.bytes, name: f.name }] : [];
+    if (!list.length) return;
+    try {
+      await load(new File([list[0].bytes], list[0].name, { type: "application/pdf" }));
+      for (let i = 1; i < list.length; i++) {
+        await appendPdf(new File([list[i].bytes], list[i].name, { type: "application/pdf" }));
+      }
       if (st?.snap) {
         restoreSnap(st.snap); hist = [st.snap]; hi = 0; savedHi = 0;
         if (st.sig) { sigDataUrl = st.sig; sigAspect = st.aspect || 2.5; }
         updHist(); renderPage(); saveSession("studio-state", st);
       }
-    } } }));
+    } catch {}
   });
 
-  // ---- zoom (buttons, Ctrl+wheel, pinch), text layer selection ----
+  // Swipe left/right on preview to jump pages
+  let swX = 0, swY = 0, swT = 0;
+  pv.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1 || pv.classList.contains("sel") || drag) { swT = 0; return; }
+    if (tab === "annotate" || tab === "redact" || tab === "crop") { swT = 0; return; }
+  }, { passive: true });
+
+  // Mobile quick tools bar below preview
+  document.querySelectorAll<HTMLButtonElement>("#mob-quick [data-mq]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const m = b.dataset.mq;
+      if (m === "export") { $("go").click(); return; }
+      if (m === "edit" || m === "highlight" || m === "pen") {
+        document.querySelector<HTMLButtonElement>('[data-tab="annotate"]')?.click();
+        document.querySelector<HTMLButtonElement>(`.sub-dock[data-panel="annotate"] [data-amode="${m}"]`)?.click();
+      } else if (m === "sign") {
+        document.querySelector<HTMLButtonElement>('[data-tab="sign"]')?.click();
+        if (!sigDataUrl) $("sig-draw-btn").click();
+        else $("sig-place").click();
+      } else if (m === "crop") {
+        document.querySelector<HTMLButtonElement>('[data-tab="crop"]')?.click();
+      } else if (m === "insert") {
+        document.querySelector<HTMLButtonElement>('[data-tab="insert"]')?.click();
+      }
+    });
+  });
+
+  // ---- zoom (select, Ctrl+wheel, pinch), text layer selection ----
   let zoomLvl = 1, zT: any;
   function setZoom(n: number) {
-    if (svOn) { svZoomTo(Math.min(4, Math.max(1, n))); return; }
-    const o = zoomLvl; n = Math.min(4, Math.max(1, n)); if (Math.abs(n - o) < 0.001) return;
+    if (svOn) { svZoomTo(Math.min(4, Math.max(0.75, n))); return; }
+    const o = zoomLvl; n = Math.min(4, Math.max(0.75, n)); if (Math.abs(n - o) < 0.001) return;
     const w = document.querySelector(".pv-wrap") as HTMLElement, pv = $("pv"), tl = $("tl");
     const rx = (w.scrollLeft + w.clientWidth / 2) / w.scrollWidth, ry = (w.scrollTop + w.clientHeight / 2) / w.scrollHeight;
-    zoomLvl = n; pv.style.transition = "none"; pv.style.width = n > 1 ? n * 100 + "%" : ""; pv.classList.toggle("zoom", n > 1);
+    zoomLvl = n; pv.style.transition = "none"; pv.style.width = n !== 1 ? n * 100 + "%" : ""; pv.classList.toggle("zoom", n > 1);
     const f = parseFloat(tl.style.getPropertyValue("--scale-factor"));
     if (f) { tl.style.setProperty("--scale-factor", String((f * n) / o)); tl.style.setProperty("--total-scale-factor", String((f * n) / o)); }
     w.scrollLeft = rx * w.scrollWidth - w.clientWidth / 2; w.scrollTop = ry * w.scrollHeight - w.clientHeight / 2;
-    $("zoom").textContent = n > 1 ? "1× Fit" : "2× Zoom";
     clearTimeout(zT); zT = setTimeout(renderPage, 180);
   }
-  $("zoom").onclick = () => setZoom(zoomLvl > 1 ? 1 : 2);
+  ($("zoom-sel") as HTMLSelectElement).onchange = (e) => setZoom(Number((e.target as HTMLSelectElement).value));
   const wrap = document.querySelector(".pv-wrap") as HTMLElement;
   wrap.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(zoomLvl * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
   const dist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -968,13 +1453,13 @@ import Seo from "../components/Seo.astro";
   wrap.addEventListener("touchmove", (e) => { if (e.touches.length !== 2 || !pd) return; e.preventDefault(); const d = dist(e.touches); setZoom((zoomLvl * d) / pd); pd = d; }, { passive: false });
   wrap.addEventListener("touchend", () => (pd = 0));
   addEventListener("keydown", (e) => {
-    const t = e.target as HTMLElement; if (!pj || /INPUT|TEXTAREA|SELECT/.test(t.tagName) || e.ctrlKey || e.metaKey) return;
+    const t = e.target as HTMLElement; if (!sources.length || /INPUT|TEXTAREA|SELECT/.test(t.tagName) || e.ctrlKey || e.metaKey) return;
     if (e.key === "+" || e.key === "=") setZoom(zoomLvl * 1.25); else if (e.key === "-") setZoom(zoomLvl / 1.25);
   });
 
   const pvEl = $("pv"), tlEl = $("tl");
   let keep: { x: number; y: number; w: number; h: number }[] = [], keepPage = 1;
-  tlEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+  tlEl.addEventListener("pointerdown", (e) => { if (tab !== "annotate" || amode !== "edit") e.stopPropagation(); });
   $("sel-mode").onclick = () => { const on = pvEl.classList.toggle("sel"); $("sel-mode").setAttribute("aria-pressed", String(on)); };
   addEventListener("zx-page", () => { keep = []; ($("hl-sel") as HTMLButtonElement).disabled = true; });
   document.addEventListener("selectionchange", () => {
@@ -996,40 +1481,32 @@ import Seo from "../components/Seo.astro";
     ($("hl-sel") as HTMLButtonElement).disabled = !keep.length;
   });
   $("hl-sel").onclick = () => {
-    if (!keep.length) return;
-    keep.forEach((r) => getAnns(keepPage).push({ kind: "highlight", ...r, color: "#facc15" } as any));
+    if (!keep.length || !slots[keepPage - 1]) return;
+    keep.forEach((r) => slots[keepPage - 1].anns.push({ kind: "highlight", ...r, color: "#facc15" }));
     keep = []; ($("hl-sel") as HTMLButtonElement).disabled = true; getSelection()?.removeAllRanges(); drawOverlays(); commit();
   };
 
-  // ---- scroll past the top/bottom edge to change page ----
-  let edge = 0, edgeT = 0;
-  wrap.addEventListener("wheel", (e) => {
-    if (e.ctrlKey || !pj) return;
-    const atB = wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 2, atT = wrap.scrollTop <= 0;
-    if (!((e.deltaY > 0 && atB) || (e.deltaY < 0 && atT))) { edge = 0; return; }
-    if (Date.now() - edgeT < 500) return;
-    edge += e.deltaY; if (Math.abs(edge) < 160) return;
-    const down = edge > 0; edge = 0;
-    if ((down && page >= numPages) || (!down && page <= 1)) return;
-    edgeT = Date.now(); e.preventDefault();
-    addEventListener("zx-page", () => { wrap.scrollTop = down ? 0 : wrap.scrollHeight; }, { once: true });
-    $(down ? "next" : "prev").click();
-  }, { passive: false });
-
-  // ---- continuous scroll view: all pages in one scrolling column, rendered lazily ----
+  // ---- continuous scroll view ----
   const sv = document.createElement("div");
   sv.id = "sv"; sv.hidden = true; sv.setAttribute("role", "region"); sv.setAttribute("aria-label", "Document pages");
   wrap.after(sv);
   let svOn = false, svIo: IntersectionObserver | null = null, svIo2: IntersectionObserver | null = null, svQ: Promise<unknown> = Promise.resolve(), svT: any;
   const svTok = new Map<number, number>(), svRatio = new Map<number, number>();
   async function svRender(el: HTMLElement) {
-    const n = +el.dataset.n!, tok = (svTok.get(n) ?? 0) + 1; svTok.set(n, tok);
-    const pg = await pj.getPage(n), rot = ((pg.rotate || 0) + (rotDelta.get(n) || 0) + 360) % 360;
-    const base = pg.getViewport({ scale: 1, rotation: rot }), cssW = el.clientWidth || 600, css = cssW / base.width;
+    const n = +el.dataset.n!, s = slots[n - 1], tok = (svTok.get(n) ?? 0) + 1; svTok.set(n, tok);
+    if (!s || s.kind === "blank") {
+      const cv = el.querySelector("canvas")!; cv.width = 595; cv.height = 842;
+      const x = cv.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
+      el.dataset.r = "1";
+      if (s) renderOverlaysInto(s, el.querySelector(".draw-svg")!, el.querySelector(".sv-layer") as HTMLElement, el, false);
+      return;
+    }
+    const pg = await sources[s.srcId].pj.getPage(s.srcPage), rot = ((pg.rotate || 0) + s.rot + 360) % 360;
+    const baseVp = pg.getViewport({ scale: 1, rotation: rot }), cssW = el.clientWidth || 600, css = cssW / baseVp.width;
     const maxPx = matchMedia("(pointer:coarse)").matches ? 4e6 : 8e6;
-    let s = css * Math.min(devicePixelRatio || 1, 2); const area = base.width * base.height * s * s; if (area > maxPx) s *= Math.sqrt(maxPx / area);
-    const vp = pg.getViewport({ scale: s, rotation: rot }), cv = el.querySelector("canvas")!;
-    el.style.aspectRatio = `${base.width} / ${base.height}`;
+    let sc = css * Math.min(devicePixelRatio || 1, 2); const area = baseVp.width * baseVp.height * sc * sc; if (area > maxPx) sc *= Math.sqrt(maxPx / area);
+    const vp = pg.getViewport({ scale: sc, rotation: rot }), cv = el.querySelector("canvas")!;
+    el.style.aspectRatio = `${baseVp.width} / ${baseVp.height}`;
     cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
     const x = cv.getContext("2d")!; x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
     await pg.render({ canvasContext: x, viewport: vp } as any).promise;
@@ -1039,7 +1516,7 @@ import Seo from "../components/Seo.astro";
       await new (pdfjs as any).TextLayer({ textContentSource: pg.streamTextContent(), container: tl, viewport: pg.getViewport({ scale: css, rotation: rot }) }).render();
     } catch {}
     pg.cleanup(); el.dataset.r = "1";
-    renderOverlaysInto(n, el.querySelector(".draw-svg")!, el.querySelector(".sv-layer") as HTMLElement, el, false);
+    renderOverlaysInto(s, el.querySelector(".draw-svg")!, el.querySelector(".sv-layer") as HTMLElement, el, false);
     if (svTok.get(n) !== tok || el.dataset.vis !== "1") svRelease(el);
   }
   function svRelease(el: HTMLElement) {
@@ -1049,10 +1526,16 @@ import Seo from "../components/Seo.astro";
   const svEnqueue = (el: HTMLElement) => { svQ = svQ.then(() => (svOn && el.dataset.vis === "1" && !el.dataset.r ? svRender(el) : 0)).catch(() => {}); };
   async function svBuild() {
     svIo?.disconnect(); svIo2?.disconnect(); svRatio.clear(); sv.textContent = "";
-    const first = await pj.getPage(1), v = first.getViewport({ scale: 1, rotation: ((first.rotate || 0) + (rotDelta.get(1) || 0) + 360) % 360 });
+    const first = slots[0];
+    let ratio = "595 / 842";
+    if (first && first.kind === "pdf") {
+      const pg = await sources[first.srcId].pj.getPage(first.srcPage);
+      const v = pg.getViewport({ scale: 1, rotation: ((pg.rotate || 0) + first.rot + 360) % 360 });
+      ratio = `${v.width} / ${v.height}`; pg.cleanup();
+    }
     const frag = document.createDocumentFragment();
-    for (let i = 1; i <= numPages; i++) {
-      const d = document.createElement("div"); d.className = "svp" + (deleted.has(i) ? " del" : ""); d.dataset.n = String(i); d.style.aspectRatio = `${v.width} / ${v.height}`;
+    for (let i = 1; i <= slots.length; i++) {
+      const d = document.createElement("div"); d.className = "svp" + (slots[i - 1].deleted ? " del" : ""); d.dataset.n = String(i); d.style.aspectRatio = ratio;
       d.innerHTML = '<canvas></canvas><div class="textLayer"></div><svg class="draw-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg><div class="sv-layer" style="position:absolute;inset:0;pointer-events:none"></div><span class="svn"></span>'; (d.querySelector(".svn") as HTMLElement).textContent = String(i);
       frag.append(d);
     }
@@ -1065,37 +1548,29 @@ import Seo from "../components/Seo.astro";
     svIo2 = new IntersectionObserver((es) => {
       es.forEach((e) => svRatio.set(+(e.target as HTMLElement).dataset.n!, e.intersectionRatio));
       let best = 0, bn = page; svRatio.forEach((r, n) => { if (r > best) { best = r; bn = n; } });
-      if (best > 0 && bn !== page) { page = bn; $("pnum-btn").textContent = `${bn} / ${numPages}`; }
+      if (best > 0 && bn !== page) { page = bn; ($("pjump") as HTMLInputElement).value = String(bn); }
     }, { root: sv, threshold: [0, 0.25, 0.5, 0.75, 1] });
     [...sv.children].forEach((c) => { svIo!.observe(c); svIo2!.observe(c); });
-    (async () => { // correct placeholder sizes for pages with a different size or rotation
-      for (let i = 2; i <= numPages && svOn; i++) {
-        const pg = await pj.getPage(i), vv = pg.getViewport({ scale: 1, rotation: ((pg.rotate || 0) + (rotDelta.get(i) || 0) + 360) % 360 });
-        const c = sv.children[i - 1] as HTMLElement | undefined; if (c) c.style.aspectRatio = `${vv.width} / ${vv.height}`;
-        pg.cleanup(); if (i % 25 === 0) await new Promise((r) => setTimeout(r));
-      }
-    })();
   }
   function svZoomTo(n: number) {
     if (Math.abs(n - zoomLvl) < 0.001) return;
     const rx = (sv.scrollLeft + sv.clientWidth / 2) / sv.scrollWidth, ry = (sv.scrollTop + sv.clientHeight / 2) / sv.scrollHeight;
     zoomLvl = n; sv.style.setProperty("--z", String(n));
     sv.scrollLeft = rx * sv.scrollWidth - sv.clientWidth / 2; sv.scrollTop = ry * sv.scrollHeight - sv.clientHeight / 2;
-    $("zoom").textContent = n > 1 ? "1× Fit" : "2× Zoom";
     clearTimeout(svT); svT = setTimeout(() => sv.querySelectorAll<HTMLElement>(".svp[data-vis='1']").forEach((el) => { svRelease(el); svEnqueue(el); }), 200);
   }
   function svOff() { svOn = false; svIo?.disconnect(); svIo2?.disconnect(); sv.textContent = ""; sv.hidden = true; wrap.hidden = false; $("sv-btn").setAttribute("aria-pressed", "false"); }
   $("sv-btn").onclick = async () => {
-    if (!pj) return;
-    if (svOn) { svOff(); zoomLvl = 1; $("pv").style.width = ""; $("pv").classList.remove("zoom"); $("zoom").textContent = "2× Zoom"; renderPage(); return; }
-    svOn = true; zoomLvl = 1; sv.style.setProperty("--z", "1"); $("zoom").textContent = "2× Zoom";
+    if (!sources.length) return;
+    if (svOn) { svOff(); setZoom(1); renderPage(); return; }
+    svOn = true; zoomLvl = 1; sv.style.setProperty("--z", "1");
     $("sv-btn").setAttribute("aria-pressed", "true"); wrap.hidden = true; sv.hidden = false;
     await svBuild(); sv.querySelector(`.svp[data-n="${page}"]`)?.scrollIntoView({ block: "start" });
   };
   $("reset").addEventListener("click", svOff);
   ["next", "prev"].forEach((id) => $(id).addEventListener("click", (e) => {
     if (!svOn) return; e.stopImmediatePropagation();
-    const t = Math.min(numPages, Math.max(1, page + (id === "next" ? 1 : -1)));
+    const t = Math.min(slots.length, Math.max(1, page + (id === "next" ? 1 : -1)));
     sv.querySelector(`.svp[data-n="${t}"]`)?.scrollIntoView({ block: "start" });
   }, true));
   sv.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(zoomLvl * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });

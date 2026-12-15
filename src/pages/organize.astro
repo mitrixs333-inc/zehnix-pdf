@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Reorder, rotate, duplicate and delete PDF pages | Zehnix-PDF" description="Rearrange, rotate, duplicate, reverse, insert blank pages or remove PDF pages in your browser. Nothing is uploaded." path="/organize" narrow>
 <main class="tool" id="main">
   <ToolHead title="Organize PDF" lede="Reorder, rotate, duplicate, reverse or delete pages, then save a new PDF." />
-  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
     <div class="ws">
@@ -32,11 +32,7 @@ import Seo from "../components/Seo.astro";
           <progress id="bar" max="1" value="0" hidden aria-label="Progress"></progress>
           <p id="status" role="status" aria-live="polite"></p>
           <button id="go" class="btn pri" type="button">Save PDF</button>
-          <div class="chain">
-            <span>Next:</span>
-            <button id="to-sign" class="btn sm" type="button">Save &amp; sign</button>
-            <button id="to-stamp" class="btn sm" type="button">Save &amp; stamp</button>
-          </div>
+<div id="chain" class="chain"></div>
         </div>
       </aside>
     </div>
@@ -46,7 +42,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument, degrees } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop, scrollToTool, mountHandoff } from "../scripts/util";
   const MAX = cap(100);
   type It = { id: number; p: number; rot: number; del: boolean };
   let bytes: ArrayBuffer | null = null, doc: any = null, base = "document", nextId = 1;
@@ -87,8 +83,7 @@ import Seo from "../components/Seo.astro";
     const keep = items.filter((i) => !i.del).length;
     $("sum").textContent = keep + " of " + items.length + " pages will be saved";
     ($("go") as HTMLButtonElement).disabled = keep === 0;
-    ($("to-sign") as HTMLButtonElement).disabled = keep === 0;
-    ($("to-stamp") as HTMLButtonElement).disabled = keep === 0;
+    
   }
   $("grid").onclick = (e) => {
     const b = (e.target as HTMLElement).closest("button[data-a]") as HTMLButtonElement | null;
@@ -109,6 +104,7 @@ import Seo from "../components/Seo.astro";
     }
     else if (a === "x") it.del = !it.del;
     render();
+    scrollToTool();
   };
   $("grid").addEventListener("pointerdown", (e) => {
     const g = (e.target as HTMLElement).closest(".cgrip") as HTMLElement | null; if (!g) return;
@@ -135,6 +131,7 @@ import Seo from "../components/Seo.astro";
       return { id, p: i + 1, rot: 0, del: false };
     });
     render();
+    scrollToTool();
   };
   $("rall").onclick = () => { items.forEach((x) => (x.rot = (x.rot + 90) % 360)); render(); };
   $("rev").onclick = () => { items.reverse(); render(); };
@@ -144,6 +141,7 @@ import Seo from "../components/Seo.astro";
     cells.set(nid, c);
     items.push({ id: nid, p: 0, rot: 0, del: false });
     render();
+    scrollToTool();
   };
 
   async function load(f: File) {
@@ -160,12 +158,13 @@ import Seo from "../components/Seo.astro";
     });
     $("fname").textContent = f.name; $("pages").textContent = String(doc.numPages);
     $("drop").hidden = true; $("tool").hidden = false; render();
+    scrollToTool();
   }
-  async function run(next?: string) {
+  async function run(retBytes = false): Promise<Uint8Array | null> {
     const keep = items.filter((i) => !i.del);
-    if (!keep.length || !bytes) return;
-    const go = $("go") as HTMLButtonElement, ts = $("to-sign") as HTMLButtonElement, tsp = $("to-stamp") as HTMLButtonElement;
-    go.disabled = ts.disabled = tsp.disabled = true; err(); $("status").textContent = "Saving…";
+    if (!keep.length || !bytes) return null;
+    const go = $("go") as HTMLButtonElement;
+    go.disabled = true; err(); $("status").textContent = "Saving…";
     try {
       const src = await PDFDocument.load(bytes), out = await PDFDocument.create();
       const firstPage = src.getPage(0).getSize();
@@ -180,18 +179,18 @@ import Seo from "../components/Seo.astro";
       }
       const resBytes = await out.save();
       const outName = base + "_organized.pdf";
-      if (next) return await handOff(resBytes as BlobPart, outName, "application/pdf", next);
+      if (retBytes) return resBytes;
       const saved = await download(resBytes as BlobPart, outName, "application/pdf");
       $("status").textContent = saved ? `Done. ${keep.length} pages saved (${fmt(resBytes.length)}).` : "";
+      return resBytes;
     } catch { $("status").textContent = ""; err("Could not save this PDF. It may be damaged or encrypted."); }
-    finally { go.disabled = ts.disabled = tsp.disabled = false; }
+    finally { go.disabled = false; }
   }
   const input = $("file") as HTMLInputElement;
   wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
   $("reset").onclick = () => { io.disconnect(); doc?.destroy(); doc = null; bytes = null; $("grid").textContent = ""; $("tool").hidden = true; $("drop").hidden = false; err(); };
   $("go").onclick = () => run();
-  $("to-sign").onclick = () => run("/sign");
-  $("to-stamp").onclick = () => run("/stamp");
+  mountHandoff($("chain"), "/organize", async () => { const b = await run(true); return b ? { bytes: b, name: base + "_organized.pdf" } : null; });
   takeShared().then((fs) => fs[0] && load(fs[0]));
 </script>
 </Base>
