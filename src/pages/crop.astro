@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Crop PDF pages online, free and private | Zehnix-PDF" description="Trim margins or crop PDF pages visually with drag handles in your browser. Lossless vector crop, nothing is uploaded." path="/crop" narrow>
 <main class="tool" id="main">
   <ToolHead title="Crop PDF" lede="Drag the red handles on the page or use presets to trim margins." />
-  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
     <div class="ws">
@@ -17,7 +17,7 @@ import Seo from "../components/Seo.astro";
           <div class="row" style="justify-content:space-between;margin:0">
             <span class="row" style="margin:0">
               <button id="prev" class="btn sm" type="button">Previous</button>
-              <span id="pg"></span>
+              <input id="pjump" class="pjump-in" type="number" min="1" value="1" aria-label="Jump to page" /><span id="pg"></span>
               <button id="next" class="btn sm" type="button">Next</button>
             </span>
             <span class="row" style="margin:0">
@@ -65,11 +65,7 @@ import Seo from "../components/Seo.astro";
         <div class="actions">
           <p id="status" role="status" aria-live="polite"></p>
           <button id="go" class="btn pri" type="button">Save cropped PDF</button>
-          <div class="chain">
-            <span>Next:</span>
-            <button id="to-org" class="btn sm" type="button">Save &amp; organize</button>
-            <button id="to-stamp" class="btn sm" type="button">Save &amp; stamp</button>
-          </div>
+<div id="chain" class="chain"></div>
         </div>
       </aside>
     </div>
@@ -79,7 +75,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop, scrollToTool, mountHandoff } from "../scripts/util";
 
   const MAX = cap(100);
   let bytes: ArrayBuffer | null = null, doc: any = null, base = "document", cur = 1, n = 1;
@@ -103,7 +99,10 @@ import Seo from "../components/Seo.astro";
   // Interactive drag handles + drag-to-move crop box
   let dragDir: string | null = null, sx = 0, sy = 0, st = 0, sb = 0, sl = 0, sr = 0;
   const cropRect = $("crop-rect");
+  const cPtrs = new Set<number>();
   cropRect.onpointerdown = (e) => {
+    cPtrs.add(e.pointerId);
+    if (cPtrs.size >= 2) { dragDir = null; return; }
     const h = (e.target as HTMLElement).closest(".crop-h") as HTMLElement | null;
     dragDir = h ? h.dataset.d! : "move";
     e.preventDefault();
@@ -134,7 +133,7 @@ import Seo from "../components/Seo.astro";
     setVal("mt", nt); setVal("mb", nb); setVal("ml", nl); setVal("mr", nr);
     drawCrop();
   };
-  cropRect.onpointerup = cropRect.onpointercancel = () => { dragDir = null; };
+  cropRect.onpointerup = cropRect.onpointercancel = (e) => { cPtrs.delete(e.pointerId); dragDir = null; };
 
   async function showPage(p: number) {
     if (!doc) return;
@@ -145,7 +144,9 @@ import Seo from "../components/Seo.astro";
     c.width = vp.width; c.height = vp.height;
     await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise;
     page.cleanup();
-    $("pg").textContent = `Page ${cur} of ${n}`;
+    $("pg").textContent = `of ${n}`;
+    ($("pjump") as HTMLInputElement).value = String(cur);
+    ($("pjump") as HTMLInputElement).max = String(n);
     ($("prev") as HTMLButtonElement).disabled = cur <= 1;
     ($("next") as HTMLButtonElement).disabled = cur >= n;
     drawCrop();
@@ -165,6 +166,7 @@ import Seo from "../components/Seo.astro";
   });
   $("prev").onclick = () => showPage(cur - 1);
   $("next").onclick = () => showPage(cur + 1);
+  $("pjump").onchange = () => { showPage(Math.floor(+($("pjump") as HTMLInputElement).value || 1)); };
 
   async function load(f: File) {
     err();
@@ -178,12 +180,12 @@ import Seo from "../components/Seo.astro";
     await showPage(1);
   }
 
-  async function run(next?: string) {
-    if (!bytes) return;
+  async function run(retBytes = false): Promise<Uint8Array | null> {
+    if (!bytes) return null;
     const t = num("mt") / 100, b = num("mb") / 100, l = num("ml") / 100, r = num("mr") / 100;
-    if (l + r >= 0.95 || t + b >= 0.95) return err("Crop area is too small.");
-    const go = $("go") as HTMLButtonElement, to = $("to-org") as HTMLButtonElement, ts = $("to-stamp") as HTMLButtonElement;
-    go.disabled = to.disabled = ts.disabled = true; err(); $("status").textContent = "Cropping…";
+    if (l + r >= 0.95 || t + b >= 0.95) { err("Crop area is too small."); return null; }
+    const go = $("go") as HTMLButtonElement;
+    go.disabled = true; err(); $("status").textContent = "Cropping…";
     try {
       const pdf = await PDFDocument.load(bytes);
       const all = ($("scope") as HTMLSelectElement).value === "all";
@@ -204,14 +206,15 @@ import Seo from "../components/Seo.astro";
       });
       const resBytes = await pdf.save();
       const outName = base + "_cropped.pdf";
-      if (next) return await handOff(resBytes as BlobPart, outName, "application/pdf", next);
+      if (retBytes) return resBytes;
       const saved = await download(resBytes as BlobPart, outName, "application/pdf");
       $("status").textContent = saved ? `Done (${fmt(resBytes.length)}).` : "";
+      return resBytes;
     } catch {
       $("status").textContent = "";
       err("Could not crop this PDF.");
     } finally {
-      go.disabled = to.disabled = ts.disabled = false;
+      go.disabled = false;
     }
   }
 
@@ -219,8 +222,7 @@ import Seo from "../components/Seo.astro";
   wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
   $("reset").onclick = () => { doc?.destroy(); doc = null; bytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
   $("go").onclick = () => run();
-  $("to-org").onclick = () => run("/organize");
-  $("to-stamp").onclick = () => run("/stamp");
+  mountHandoff($("chain"), "/crop", async () => { const b = await run(true); return b ? { bytes: b, name: base + "_cropped.pdf" } : null; });
   takeShared().then((fs) => fs[0] && load(fs[0]));
 </script>
 </Base>

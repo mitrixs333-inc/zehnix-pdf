@@ -5,10 +5,10 @@ import ToolHead from "../components/ToolHead.astro";
 import DropZone from "../components/DropZone.astro";
 import Seo from "../components/Seo.astro";
 ---
-<Base title="PDF Studio: edit, sign, annotate, forms, OCR & protect | Zehnix-PDF" description="All-in-one private PDF editor in your browser: edit text, reorder pages, fill & create forms, sign, OCR, compare, redact, watermark and encrypt without uploading." path="/studio">
+<Base title="PDF Studio: edit, sign, annotate, insert, redact & protect | Zehnix-PDF" description="All-in-one private PDF editor in your browser: edit text, reorder pages, insert images & stamps, sign, compare, redact, watermark and encrypt without uploading." path="/studio">
 <main class="tool" id="main">
-  <ToolHead title="PDF Studio" lede="All-in-one workspace: organize pages, edit text, fill or build forms, sign, OCR, compare, and export." />
-  <DropZone title="Open a PDF in Studio" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <ToolHead title="PDF Studio" lede="All-in-one workspace: organize pages, edit text, insert images & stamps, sign, redact, compare, and export." />
+  <DropZone title="Open a PDF in Studio" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" class="app-shell" hidden>
     <div class="app-top">
       <div class="fmeta"><strong id="fname"></strong><span class="mut" id="fsize"></span></div>
@@ -36,9 +36,9 @@ import Seo from "../components/Seo.astro";
         <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
         Edit &amp; Ink
       </button>
-      <button class="dock-btn" data-tab="forms" aria-selected="false" type="button">
-        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
-        Forms
+      <button class="dock-btn" data-tab="insert" aria-selected="false" type="button">
+        <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
+        Insert
       </button>
       <button class="dock-btn" data-tab="sign" aria-selected="false" type="button">
         <svg viewBox="0 0 24 24"><path d="M3 17c3-5 5-8 6-8s-1 6 1 6 3-4 4-4 1 3 3 3 2-1 4-2M3 20h18"/></svg>
@@ -58,7 +58,7 @@ import Seo from "../components/Seo.astro";
       </button>
       <button class="dock-btn" data-tab="pro" aria-selected="false" type="button">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        OCR &amp; More
+        Compare &amp; More
       </button>
     </div>
 
@@ -72,7 +72,6 @@ import Seo from "../components/Seo.astro";
       <button id="add-blank" class="btn sm" type="button">+ Blank</button>
       <button id="add-pdf-btn" class="btn sm" type="button">+ Add PDF</button>
       <input id="add-pdf-in" type="file" accept="application/pdf,.pdf" hidden />
-      <button id="del-pg" class="btn sm" type="button">Delete page</button>
       <button id="thumbs-btn" class="btn sm" type="button">Thumbnails</button>
     </div>
 
@@ -100,13 +99,14 @@ import Seo from "../components/Seo.astro";
       <button id="aclr" class="btn sm" type="button">Clear</button>
     </div>
 
-    <div class="sub-dock" data-panel="forms" hidden>
-      <button class="btn sm" data-fmode="none" aria-pressed="true" type="button">Fill Existing (<span id="fcount">0</span>)</button>
-      <button class="btn sm" data-fmode="text" aria-pressed="false" type="button">+ Text Field</button>
-      <button class="btn sm" data-fmode="check" aria-pressed="false" type="button">+ Checkbox</button>
-      <button class="btn sm" data-fmode="sigbox" aria-pressed="false" type="button">+ Sig Box</button>
-      <button id="fedit-btn" class="btn sm" type="button">Open Form Panel</button>
-      <span class="mut" style="font-size:.8125rem">Tap page to place new fillable form fields</span>
+    <div class="sub-dock" data-panel="insert" hidden>
+      <button id="ins-img-btn" class="btn sm pri" type="button">+ Image / Logo</button>
+      <input id="ins-img-in" type="file" accept="image/*" hidden />
+      <button class="btn sm" data-qstamp="APPROVED" type="button">APPROVED</button>
+      <button class="btn sm" data-qstamp="PAID" type="button">PAID</button>
+      <button class="btn sm" data-qstamp="CONFIDENTIAL" type="button">CONFIDENTIAL</button>
+      <button class="btn sm" data-qstamp="DRAFT" type="button">DRAFT</button>
+      <button class="btn sm" data-qstamp="__DATE__" type="button">Today's Date</button>
     </div>
 
     <div class="sub-dock" data-panel="sign" hidden>
@@ -130,11 +130,13 @@ import Seo from "../components/Seo.astro";
 
     <div class="sub-dock" data-panel="redact" hidden>
       <select id="red-col" class="pill-in" aria-label="Redaction color">
-        <option value="#000000" selected>Solid Black</option>
-        <option value="#ffffff">Solid White</option>
+        <option value="#ffffff" selected>White</option>
+        <option value="#000000">Black</option>
+        <option value="custom">Custom</option>
       </select>
+      <input id="red-pick" class="col-pick" type="color" value="#dc2626" aria-label="Pick custom redaction color" title="Custom color" />
       <button id="red-clr" class="btn sm" type="button">Clear page</button>
-      <span class="mut" style="font-size:.8125rem">Drag over sensitive text; tap a box to remove</span>
+      <span class="mut" style="font-size:.8125rem">Drag to redact; tap × on any box to remove</span>
     </div>
 
     <div class="sub-dock" data-panel="stamp" hidden>
@@ -151,10 +153,9 @@ import Seo from "../components/Seo.astro";
     </div>
 
     <div class="sub-dock" data-panel="pro" hidden>
-      <button id="ocr-open" class="btn sm" type="button">OCR Page</button>
       <button id="cmp-open" class="btn sm" type="button">Compare PDF</button>
       <button id="bm-open" class="btn sm" type="button">Bookmarks</button>
-      <span class="mut" style="font-size:.8125rem">Run offline OCR, compare two PDFs, or manage bookmarks</span>
+      <span class="mut" style="font-size:.8125rem">Compare two PDFs side by side or manage bookmarks</span>
     </div>
 
     <div id="find-bar" class="find-bar" hidden>
@@ -185,6 +186,7 @@ import Seo from "../components/Seo.astro";
 
     <div class="pv-wrap">
       <div id="pv" class="pv">
+        <button id="pv-del" class="pv-del" type="button" aria-pressed="false" aria-label="Delete or restore page" title="Delete or restore page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
         <canvas id="cv"></canvas>
         <div id="tl" class="textLayer"></div>
         <svg id="svg" class="draw-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
@@ -199,18 +201,22 @@ import Seo from "../components/Seo.astro";
       </div>
     </div>
 
+    <div id="mob-quick" class="mob-quick" role="toolbar" aria-label="Quick edit tools">
+      <button class="btn sm" data-mq="edit" type="button">Edit Text</button>
+      <button class="btn sm" data-mq="highlight" type="button">Highlight</button>
+      <button class="btn sm" data-mq="pen" type="button">Draw</button>
+      <button class="btn sm" data-mq="sign" type="button">Sign</button>
+      <button class="btn sm" data-mq="crop" type="button">Crop</button>
+      <button class="btn sm" data-mq="insert" type="button">Insert</button>
+      <button class="btn sm pri" data-mq="export" type="button">Export</button>
+    </div>
+
     <progress id="bar" max="1" value="0" hidden></progress>
     <p id="status" role="status" aria-live="polite" style="margin:0"></p>
 
     <div id="res" class="card" hidden>
       <p id="stats"></p>
-      <div class="chain">
-        <span>Next:</span>
-        <button class="btn sm" data-dest="/compress" type="button">Compress</button>
-        <button class="btn sm" data-dest="/protect" type="button">Protect PDF</button>
-        <button class="btn sm" data-dest="/ocr" type="button">Offline OCR</button>
-        <button class="btn sm" data-dest="/split" type="button">Split</button>
-      </div>
+<div id="chain" class="chain"></div>
     </div>
   </section>
 
@@ -226,35 +232,6 @@ import Seo from "../components/Seo.astro";
   </dialog>
 
   <!-- Existing AcroForm Fields Dialog -->
-  <dialog id="forms-dlg" class="studio-dlg" aria-label="Fill existing form fields">
-    <h2>Form Fields</h2>
-    <div id="flist" class="form-list"></div>
-    <div class="row" style="margin-top:1rem;justify-content:flex-end">
-      <button id="forms-close" class="btn pri sm" type="button">Done</button>
-    </div>
-  </dialog>
-
-  <!-- OCR Page Dialog -->
-  <dialog id="ocr-dlg" class="studio-dlg" aria-label="Offline OCR">
-    <h2>Offline OCR (Current Page)</h2>
-    <div class="sub">
-      <label class="field">Language
-        <select id="ocr-lang">
-          <option value="eng" selected>English (eng)</option>
-          <option value="urd">Urdu (urd)</option>
-          <option value="ara">Arabic (ara)</option>
-        </select>
-      </label>
-      <p id="ocr-st" class="mut" style="margin:0">Extracts text from scanned pages right in your browser.</p>
-      <textarea id="ocr-out" readonly placeholder="Extracted text will appear here…"></textarea>
-      <div class="row" style="justify-content:flex-end">
-        <button id="ocr-copy" class="btn sm" type="button">Copy text</button>
-        <button id="ocr-run" class="btn pri sm" type="button">Run OCR</button>
-        <button id="ocr-close" class="btn sm" type="button">Close</button>
-      </div>
-    </div>
-  </dialog>
-
   <!-- Document Compare Dialog -->
   <dialog id="cmp-dlg" class="studio-dlg" style="width:min(96vw,54rem)" aria-label="Compare two PDFs">
     <h2>Compare PDFs</h2>
@@ -310,7 +287,7 @@ import Seo from "../components/Seo.astro";
     </div>
   </dialog>
 
-  <Seo h="All-in-one PDF Studio in your browser" p="Edit PDF text, organize and reorder pages, fill or build interactive forms, place signatures, run offline OCR, compare documents, redact, and AES-256 encrypt in one unified workspace." steps={["Open your PDF in Studio.","Use the top dock to organize, edit text, fill forms, sign, crop, redact, or run OCR.","Tap Export PDF to compress, flatten, or password-protect and save."]} faq={[["Are redactions truly permanent?","Yes. Pages with redaction boxes are flattened at 200 DPI so underlying text is permanently removed."],["Can I edit existing text or fill forms?","Yes. Use Edit & Ink → Edit PDF to update existing text inline, or open the Forms tab to fill or add new interactive fields."]]} />
+  <Seo h="All-in-one PDF Studio in your browser" p="Edit PDF text, organize and reorder pages, insert images or quick stamps, place signatures, compare documents, redact, and AES-256 encrypt in one unified workspace." steps={["Open your PDF in Studio.","Use the top dock to organize, edit text, insert images or stamps, sign, crop, or redact.","Tap Export PDF to compress, flatten, or password-protect and save."]} faq={[["Are redactions truly permanent?","Yes. Pages with redaction boxes are flattened at 200 DPI so underlying text is permanently removed."],["Can I edit existing text or insert images?","Yes. Use Edit & Ink → Edit PDF to update existing text inline, or open the Insert tab to add images, logos, and quick stamps."]]} />
 </main>
 <script>
   import * as pdfLib from "pdf-lib";
@@ -318,7 +295,7 @@ import Seo from "../components/Seo.astro";
   import { configure, lock } from "pdf-lib-encrypt";
   import { openPdf, pdfjs } from "../scripts/pdfjs";
   import { saveSession, loadSession, clearSession } from "../scripts/session";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, yieldUI, askText, textPng, needsImg } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff, yieldUI, askText, textPng, needsImg, scrollToTool, mountHandoff } from "../scripts/util";
 
   configure(pdfLib);
 
@@ -326,6 +303,7 @@ import Seo from "../components/Seo.astro";
     | { kind: "text"; x: number; y: number; text: string; color: string; size: number }
     | { kind: "edit"; x: number; y: number; w: number; h: number; text: string; color: string; size: number }
     | { kind: "link"; x: number; y: number; w: number; h: number; url: string }
+    | { kind: "img"; x: number; y: number; w: number; h: number; dataUrl: string }
     | { kind: "highlight" | "box"; x: number; y: number; w: number; h: number; color: string }
     | { kind: "pen"; pts: [number, number][]; color: string; size: number };
   type FormFieldMark = { kind: "text" | "check" | "sigbox"; x: number; y: number; w: number; h: number; name: string };
@@ -342,7 +320,6 @@ import Seo from "../components/Seo.astro";
     crop: Crop;
     anns: Ann[];
     reds: RedBox[];
-    forms: FormFieldMark[];
     sig?: SigMark;
   };
   type Bookmark = { title: string; slotId: number };
@@ -352,16 +329,13 @@ import Seo from "../components/Seo.astro";
   let slots: PageSlot[] = [], nextSlotId = 1;
   let outBytes: Uint8Array | null = null, base = "document";
   let page = 1; // 1-based index into slots
-  let tab: "pages" | "annotate" | "forms" | "sign" | "crop" | "redact" | "stamp" | "pro" = "pages";
+  let tab: "pages" | "annotate" | "insert" | "sign" | "crop" | "redact" | "stamp" | "pro" = "pages";
   let amode: "text" | "edit" | "highlight" | "pen" | "box" | "link" = "text";
-  let fmode: "none" | "text" | "check" | "sigbox" = "none";
   let acolor = "#dc2626", asize = 18, wmOpacity = 0.25;
   let sigDataUrl: string | null = null, sigAspect = 2.5;
   let thumbsLoaded = false;
   let selAnnIdx: number | null = null;
   let bookmarks: Bookmark[] = [];
-  let formEdits = new Map<string, string | boolean>();
-  let detectedFields: { name: string; type: "text" | "check"; value: string | boolean }[] = [];
 
   const curSlot = () => slots[page - 1];
   const err = (m = "") => ($("err").textContent = m);
@@ -371,55 +345,9 @@ import Seo from "../components/Seo.astro";
   };
   const mkSlot = (srcId: number, srcPage: number, kind: "pdf" | "blank" = "pdf"): PageSlot => ({
     id: nextSlotId++, srcId, srcPage, kind, rot: 0, deleted: false,
-    crop: { t: 0, b: 0, l: 0, r: 0 }, anns: [], reds: [], forms: [],
+    crop: { t: 0, b: 0, l: 0, r: 0 }, anns: [], reds: [],
   });
 
-  async function detectAcroForms(buf: ArrayBuffer) {
-    detectedFields = []; formEdits.clear();
-    try {
-      const doc = await PDFDocument.load(buf.slice(0), { ignoreEncryption: true });
-      const form = doc.getForm();
-      for (const f of form.getFields()) {
-        const name = f.getName();
-        const ctor = f.constructor.name;
-        if (ctor.includes("CheckBox")) {
-          const val = (f as any).isChecked?.() ?? false;
-          detectedFields.push({ name, type: "check", value: val });
-          formEdits.set(name, val);
-        } else if (ctor.includes("TextField")) {
-          const val = (f as any).getText?.() ?? "";
-          detectedFields.push({ name, type: "text", value: val });
-          formEdits.set(name, val);
-        }
-      }
-    } catch {}
-    $("fcount").textContent = String(detectedFields.length);
-    renderFormPanel();
-  }
-
-  function renderFormPanel() {
-    const list = $("flist"); list.textContent = "";
-    if (!detectedFields.length) {
-      list.innerHTML = '<p class="mut" style="margin:0">No existing form fields found. Use + Text Field, + Checkbox, or + Sig Box to create new ones.</p>';
-      return;
-    }
-    for (const f of detectedFields) {
-      if (f.type === "check") {
-        const lbl = document.createElement("label"); lbl.className = "check";
-        const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = Boolean(formEdits.get(f.name));
-        cb.onchange = () => { formEdits.set(f.name, cb.checked); commit(); };
-        lbl.append(cb, document.createTextNode(f.name));
-        list.append(lbl);
-      } else {
-        const lbl = document.createElement("label"); lbl.className = "field"; lbl.textContent = f.name;
-        const inp = document.createElement("input"); inp.type = "text"; inp.value = String(formEdits.get(f.name) || "");
-        inp.oninput = () => { formEdits.set(f.name, inp.value); };
-        inp.onchange = () => commit();
-        lbl.append(inp);
-        list.append(lbl);
-      }
-    }
-  }
 
   async function load(f: File) {
     err();
@@ -435,7 +363,6 @@ import Seo from "../components/Seo.astro";
       base = baseName(f); outBytes = null; thumbsLoaded = false; bookmarks = []; selAnnIdx = null;
       page = 1;
       $("thumbs").hidden = true; $("thumbs").textContent = "";
-      await detectAcroForms(b);
       resetHist(f);
       $("fname").textContent = `${f.name} (${slots.length} page${slots.length > 1 ? "s" : ""})`;
       $("fsize").textContent = fmt(f.size);
@@ -457,6 +384,7 @@ import Seo from "../components/Seo.astro";
       for (let i = 1; i <= pj.numPages; i++) slots.push(mkSlot(sid, i, "pdf"));
       thumbsLoaded = false;
       $("fname").textContent = `${sources[0].name} (${slots.length} pages)`;
+      fileStored = false;
       commit();
       if (!$("thumbs").hidden) await buildThumbs();
       await renderPage();
@@ -515,7 +443,8 @@ import Seo from "../components/Seo.astro";
     $("ptot").textContent = `/ ${slots.length}`;
     ($("prev") as HTMLButtonElement).disabled = page <= 1;
     ($("next") as HTMLButtonElement).disabled = page >= slots.length;
-    $("del-pg").textContent = s.deleted ? "Restore page" : "Delete page";
+    $("pv-del").setAttribute("aria-pressed", String(s.deleted));
+    $("pv").classList.toggle("deleted", s.deleted);
     document.querySelectorAll<HTMLButtonElement>(".thumb-chip").forEach((el, idx) => {
       el.setAttribute("aria-current", String(idx + 1 === page));
       el.classList.toggle("del-thumb", Boolean(slots[idx]?.deleted));
@@ -560,18 +489,53 @@ import Seo from "../components/Seo.astro";
     svg.textContent = ""; layer.textContent = "";
     const hostW = host.clientWidth || 600;
     s.anns.forEach((a, idx) => {
-      if (a.kind === "highlight" || a.kind === "box") {
-        const el = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        el.setAttribute("x", String(a.x * 1000)); el.setAttribute("y", String(a.y * 1000));
-        el.setAttribute("width", String(a.w * 1000)); el.setAttribute("height", String(a.h * 1000));
-        if (a.kind === "highlight") { el.setAttribute("fill", a.color); el.setAttribute("fill-opacity", "0.35"); }
-        else { el.setAttribute("fill", "none"); el.setAttribute("stroke", a.color); el.setAttribute("stroke-width", "4"); }
-        if (interactive) {
-          el.style.pointerEvents = "auto"; el.style.cursor = "pointer";
-          if (selAnnIdx === idx) el.setAttribute("stroke-dasharray", "6 4");
-          el.onclick = (ev) => { ev.stopPropagation(); selAnnIdx = idx; drawOverlays(); };
+      if (a.kind === "highlight" || a.kind === "box" || a.kind === "img") {
+        const box = document.createElement("div");
+        box.className = "ann-item";
+        if (interactive && selAnnIdx === idx) box.classList.add("ann-sel");
+        box.style.position = "absolute";
+        box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+        box.style.width = (a.w * 100) + "%"; box.style.height = (a.h * 100) + "%";
+        if (a.kind === "highlight") { box.style.background = a.color; box.style.opacity = "0.38"; }
+        else if (a.kind === "box") { box.style.border = `2.5px solid ${a.color}`; }
+        else if (a.kind === "img") {
+          const im = document.createElement("img");
+          im.src = a.dataUrl; im.alt = "Inserted image";
+          im.style.cssText = "width:100%;height:100%;object-fit:fill;display:block;pointer-events:none";
+          box.append(im);
         }
-        svg.append(el);
+        if (interactive) {
+          box.style.pointerEvents = "auto"; box.style.cursor = "move";
+          const del = document.createElement("button");
+          del.className = "ann-del"; del.type = "button"; del.textContent = "×";
+          del.setAttribute("aria-label", "Delete");
+          del.onpointerdown = (ev) => ev.stopPropagation();
+          del.onclick = (ev) => { ev.stopPropagation(); s.anns.splice(idx, 1); selAnnIdx = null; drawOverlays(); commit(); };
+          const rh = document.createElement("div"); rh.className = "mark-h"; rh.setAttribute("aria-label", "Resize");
+          box.append(del, rh);
+          let bsx = 0, bsy = 0, bx = a.x, by = a.y, bw = a.w, bh = a.h, bmode: "move" | "resize" = "move";
+          box.onpointerdown = (ev) => {
+            if (ev.target === del) return;
+            ev.stopPropagation(); selAnnIdx = idx; box.setPointerCapture(ev.pointerId);
+            bmode = ev.target === rh ? "resize" : "move";
+            bsx = ev.clientX; bsy = ev.clientY; bx = a.x; by = a.y; bw = a.w; bh = a.h;
+            box.onpointermove = (mv) => {
+              const r = host.getBoundingClientRect();
+              const dx = (mv.clientX - bsx) / r.width, dy = (mv.clientY - bsy) / r.height;
+              if (bmode === "move") {
+                a.x = Math.max(0, Math.min(1 - a.w, bx + dx));
+                a.y = Math.max(0, Math.min(1 - a.h, by + dy));
+              } else {
+                a.w = Math.max(0.02, Math.min(1 - a.x, bw + dx));
+                a.h = Math.max(0.02, Math.min(1 - a.y, bh + dy));
+              }
+              box.style.left = (a.x * 100) + "%"; box.style.top = (a.y * 100) + "%";
+              box.style.width = (a.w * 100) + "%"; box.style.height = (a.h * 100) + "%";
+            };
+            box.onpointerup = () => { box.onpointermove = null; box.onpointerup = null; commit(); };
+          };
+        }
+        layer.append(box);
       } else if (a.kind === "pen" && a.pts.length > 1) {
         const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
         pl.setAttribute("fill", "none"); pl.setAttribute("stroke", a.color);
@@ -638,20 +602,6 @@ import Seo from "../components/Seo.astro";
       }
     });
 
-    // Form builder marks
-    s.forms.forEach((fm, idx) => {
-      const d = document.createElement("div"); d.className = "form-mark";
-      d.style.left = (fm.x * 100) + "%"; d.style.top = (fm.y * 100) + "%";
-      d.style.width = (fm.w * 100) + "%"; d.style.height = (fm.h * 100) + "%";
-      d.textContent = fm.kind === "check" ? "☑" : fm.kind === "sigbox" ? "✍ Sig" : fm.name;
-      if (interactive) {
-        d.style.pointerEvents = "auto";
-        const del = document.createElement("button"); del.className = "ann-del"; del.type = "button"; del.textContent = "×";
-        del.onclick = (ev) => { ev.stopPropagation(); s.forms.splice(idx, 1); drawOverlays(); commit(); };
-        d.append(del);
-      }
-      layer.append(d);
-    });
 
     // Redact boxes
     s.reds.forEach((rb, idx) => {
@@ -659,9 +609,14 @@ import Seo from "../components/Seo.astro";
       d.style.left = (rb.x * 100) + "%"; d.style.top = (rb.y * 100) + "%";
       d.style.width = (rb.w * 100) + "%"; d.style.height = (rb.h * 100) + "%";
       d.style.background = rb.color;
+      d.style.border = "1px solid var(--acc)";
       if (interactive) {
-        d.style.pointerEvents = "auto"; d.title = "Tap to remove redaction";
-        d.onclick = (ev) => { ev.stopPropagation(); s.reds.splice(idx, 1); drawOverlays(); commit(); };
+        d.style.pointerEvents = "auto";
+        const del = document.createElement("button"); del.className = "ann-del"; del.type = "button"; del.textContent = "×";
+        del.setAttribute("aria-label", "Remove redaction");
+        del.onpointerdown = (ev) => ev.stopPropagation();
+        del.onclick = (ev) => { ev.stopPropagation(); s.reds.splice(idx, 1); drawOverlays(); commit(); };
+        d.append(del);
       }
       layer.append(d);
     });
@@ -677,9 +632,13 @@ import Seo from "../components/Seo.astro";
       m.append(img);
       if (interactive) {
         m.style.pointerEvents = "auto";
-        const h = document.createElement("div"); h.className = "mark-h"; m.append(h);
+        const del = document.createElement("button"); del.className = "mark-del"; del.type = "button"; del.textContent = "×";
+        del.setAttribute("aria-label", "Remove signature");
+        del.onpointerdown = (ev) => ev.stopPropagation();
+        del.onclick = (ev) => { ev.stopPropagation(); s.sig = undefined; drawOverlays(); commit(); };
+        const h = document.createElement("div"); h.className = "mark-h"; m.append(del, h);
         m.onpointerdown = (ev) => {
-          if (ev.target === h) return;
+          if (ev.target === h || ev.target === del) return;
           ev.stopPropagation(); m.setPointerCapture(ev.pointerId);
           const sx = ev.clientX, sy = ev.clientY, ox = sm.x, oy = sm.y;
           m.onpointermove = (mv) => {
@@ -692,11 +651,11 @@ import Seo from "../components/Seo.astro";
         };
         h.onpointerdown = (ev) => {
           ev.stopPropagation(); h.setPointerCapture(ev.pointerId);
-          const sx = ev.clientX, ow = sm.w;
+          const sx = ev.clientX, sy = ev.clientY, ow = sm.w, oh = sm.h;
           h.onpointermove = (mv) => {
             const r = host.getBoundingClientRect();
-            sm.w = Math.max(0.08, Math.min(0.8, ow + ((mv.clientX - sx) * 2) / r.width));
-            sm.h = sm.w / sigAspect;
+            sm.w = Math.max(0.06, Math.min(0.85, ow + ((mv.clientX - sx) * 2) / r.width));
+            sm.h = Math.max(0.03, Math.min(0.85, oh + ((mv.clientY - sy) * 2) / r.height));
             m.style.width = (sm.w * 100) + "%"; m.style.height = (sm.h * 100) + "%";
           };
           h.onpointerup = () => { h.onpointermove = null; h.onpointerup = null; commit(); };
@@ -790,14 +749,14 @@ import Seo from "../components/Seo.astro";
       document.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== tab));
       if (tab === "annotate" && amode === "edit") setSelMode(true);
       else if (tab !== "pages") setSelMode(false);
-      if (svOn && (tab === "annotate" || tab === "forms" || tab === "sign" || tab === "crop" || tab === "redact")) {
+      if (svOn && (tab === "annotate" || tab === "insert" || tab === "sign" || tab === "crop" || tab === "redact")) {
         svOff(); setZoom(1); renderPage();
       }
       pv.classList.toggle("draw-active", tab === "redact" || (tab === "annotate" && amode !== "text" && amode !== "edit"));
       const hints: Record<string, string> = {
         pages: "Rotate, reorder, duplicate, insert blank, or append another PDF.",
         annotate: amode === "edit" ? "Tap any existing PDF text on the page to edit it inline." : "Tap page to place text/link, or drag to draw.",
-        forms: "Fill existing fields or tap page to place new Text, Checkbox, or Sig fields.",
+        insert: "Upload an image/logo or tap a quick stamp to place it on the page.",
         sign: "Draw, type or upload a signature, then tap + Place.",
         crop: "Drag the red handles on the page to trim margins.",
         redact: "Drag boxes over sensitive text; tap a box to remove.",
@@ -843,7 +802,7 @@ import Seo from "../components/Seo.astro";
     if (f) appendPdf(f);
     (e.target as HTMLInputElement).value = "";
   };
-  $("del-pg").onclick = () => { if (curSlot()) { curSlot().deleted = !curSlot().deleted; refreshPageOrSv(); } };
+  $("pv-del").onclick = (e) => { e.stopPropagation(); if (curSlot()) { curSlot().deleted = !curSlot().deleted; refreshPageOrSv(); } };
   const toggleThumbs = async () => { const st = $("thumbs"); st.hidden = !st.hidden; if (!st.hidden) await buildThumbs(); };
   $("thumbs-btn").onclick = toggleThumbs;
 
@@ -857,14 +816,33 @@ import Seo from "../components/Seo.astro";
       $("mode-hint").textContent = amode === "edit" ? "Tap any existing PDF text on the page to edit it inline." : "Tap page to place text/link, or drag to draw.";
     };
   });
-  document.querySelectorAll<HTMLButtonElement>("[data-fmode]").forEach((b) => {
+  $("ins-img-btn").onclick = () => $("ins-img-in").click();
+  ($("ins-img-in") as HTMLInputElement).onchange = (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    const s = curSlot();
+    if (!f || !s) return;
+    const r = new FileReader();
+    r.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const w = 0.28, h = Math.min(0.6, (w * im.height) / Math.max(1, im.width) * 0.75);
+        s.anns.push({ kind: "img", x: 0.36, y: 0.36, w, h, dataUrl: r.result as string });
+        drawOverlays(); commit();
+      };
+      im.src = r.result as string;
+    };
+    r.readAsDataURL(f);
+    (e.target as HTMLInputElement).value = "";
+  };
+  document.querySelectorAll<HTMLButtonElement>("[data-qstamp]").forEach((b) => {
     b.onclick = () => {
-      fmode = b.dataset.fmode as any;
-      document.querySelectorAll<HTMLButtonElement>("[data-fmode]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      const s = curSlot(); if (!s) return;
+      const raw = b.dataset.qstamp!;
+      const txt = raw === "__DATE__" ? new Date().toLocaleDateString() : raw;
+      s.anns.push({ kind: "text", x: 0.35, y: 0.15, text: txt, color: raw === "CONFIDENTIAL" ? "#dc2626" : raw === "PAID" ? "#16a34a" : "#111827", size: 22 });
+      drawOverlays(); commit();
     };
   });
-  $("fedit-btn").onclick = () => ($("forms-dlg") as HTMLDialogElement).showModal();
-  $("forms-close").onclick = () => ($("forms-dlg") as HTMLDialogElement).close();
 
   document.querySelectorAll<HTMLButtonElement>("#acolors .swatch").forEach((s) => {
     s.onclick = () => { acolor = s.dataset.c!; document.querySelectorAll<HTMLButtonElement>("#acolors .swatch").forEach((x) => x.setAttribute("aria-pressed", String(x === s))); };
@@ -881,6 +859,7 @@ import Seo from "../components/Seo.astro";
   $("sig-all").addEventListener("change", drawOverlays);
   $("aundo").onclick = () => { curSlot()?.anns.pop(); drawOverlays(); };
   $("aclr").onclick = () => { if (curSlot()) { curSlot().anns = []; drawOverlays(); } };
+  $("red-pick").addEventListener("input", () => { ($("red-col") as HTMLSelectElement).value = "custom"; });
   $("red-clr").onclick = () => { if (curSlot()) { curSlot().reds = []; drawOverlays(); } };
 
   // Stamp Presets
@@ -930,27 +909,32 @@ import Seo from "../components/Seo.astro";
     drawOverlays(); commit();
   });
 
-  // Canvas drag for annotate / forms / redact
+  // Canvas drag for annotate / redact
   let drag: any = null;
+  const pvPtrs = new Map<number, { x: number; y: number }>();
+  let pvPinchD = 0, pvPinchZ = 1, pvPinchLock = false;
   pv.addEventListener("pointerdown", (e) => {
-    if ((e.target as HTMLElement).closest(".ann-item,.pdf-edit,.form-mark,.link-mark,.mark,.red-box,.crop-rect")) return;
+    if ((e.target as HTMLElement).closest(".ann-item,.pdf-edit,.link-mark,.mark,.mark-del,.mark-h,.red-box,.crop-rect,.ann-del,.pv-del")) return;
     selAnnIdx = null;
     const s = curSlot(); if (!s) return;
+    pvPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pvPtrs.size >= 2) {
+      if (drag) {
+        if (tab === "redact") s.reds.pop();
+        else if (drag.item) { const idx = s.anns.indexOf(drag.item); if (idx >= 0) s.anns.splice(idx, 1); }
+        drag = null; drawOverlays();
+      }
+      pvPinchLock = true;
+      const pts = [...pvPtrs.values()];
+      pvPinchD = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      pvPinchZ = zoomLvl;
+      return;
+    }
+    if (pvPinchLock) return;
     const r = pv.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
 
-    if (tab === "forms" && fmode !== "none") {
-      const idx = s.forms.length + 1;
-      s.forms.push({
-        kind: fmode,
-        x, y,
-        w: fmode === "check" ? 0.035 : 0.24,
-        h: fmode === "check" ? 0.028 : fmode === "sigbox" ? 0.08 : 0.045,
-        name: `${fmode}_${page}_${idx}`,
-      });
-      drawOverlays(); commit(); return;
-    }
 
     if (tab !== "annotate" && tab !== "redact") return;
     if (tab === "annotate" && amode === "edit") return;
@@ -969,7 +953,9 @@ import Seo from "../components/Seo.astro";
 
     pv.setPointerCapture(e.pointerId);
     if (tab === "redact") {
-      const rb: RedBox = { x, y, w: 0.01, h: 0.01, color: ($("red-col") as HTMLSelectElement).value };
+      const rv = ($("red-col") as HTMLSelectElement).value;
+      const rcol = rv === "custom" ? ($("red-pick") as HTMLInputElement).value : rv;
+      const rb: RedBox = { x, y, w: 0.01, h: 0.01, color: rcol };
       s.reds.push(rb); drag = { kind: "box", item: rb, sx: x, sy: y };
     } else if (amode === "pen") {
       const item: Ann = { kind: "pen", pts: [[x, y]], color: acolor, size: asize };
@@ -982,7 +968,13 @@ import Seo from "../components/Seo.astro";
   });
 
   pv.addEventListener("pointermove", (e) => {
-    if (!drag) return;
+    if (pvPtrs.has(e.pointerId)) pvPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pvPtrs.size >= 2) {
+      const pts = [...pvPtrs.values()];
+      setZoom(pvPinchZ * ((Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1) / pvPinchD));
+      return;
+    }
+    if (!drag || pvPinchLock) return;
     const r = pv.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
@@ -993,8 +985,9 @@ import Seo from "../components/Seo.astro";
     }
     drawOverlays();
   });
-  pv.addEventListener("pointerup", () => { drag = null; });
-  pv.addEventListener("pointercancel", () => { drag = null; });
+  const endPvPtr = (e: PointerEvent) => { pvPtrs.delete(e.pointerId); if (pvPtrs.size === 0) pvPinchLock = false; drag = null; };
+  pv.addEventListener("pointerup", endPvPtr);
+  pv.addEventListener("pointercancel", endPvPtr);
 
   // Signature creation
   function setSig(url: string, aspect = 2.5) {
@@ -1084,31 +1077,6 @@ import Seo from "../components/Seo.astro";
   $("find-next").onclick = async () => { if (!findMatches.length) return; findIdx = (findIdx + 1) % findMatches.length; $("find-cnt").textContent = `${findIdx + 1} / ${findMatches.length}`; page = findMatches[findIdx]; await renderPage(); };
   $("find-prev").onclick = async () => { if (!findMatches.length) return; findIdx = (findIdx - 1 + findMatches.length) % findMatches.length; $("find-cnt").textContent = `${findIdx + 1} / ${findMatches.length}`; page = findMatches[findIdx]; await renderPage(); };
 
-  // In-Studio OCR
-  $("ocr-open").onclick = () => ($("ocr-dlg") as HTMLDialogElement).showModal();
-  $("ocr-close").onclick = () => ($("ocr-dlg") as HTMLDialogElement).close();
-  $("ocr-copy").onclick = () => { navigator.clipboard?.writeText(($("ocr-out") as HTMLTextAreaElement).value); };
-  $("ocr-run").onclick = async () => {
-    const st = $("ocr-st"), out = $("ocr-out") as HTMLTextAreaElement, run = $("ocr-run") as HTMLButtonElement;
-    const s = curSlot(); if (!s || s.kind === "blank") return;
-    run.disabled = true; st.textContent = "Loading OCR engine…";
-    try {
-      const { createWorker } = await import("tesseract.js");
-      const lang = ($("ocr-lang") as HTMLSelectElement).value;
-      const w = await createWorker(lang);
-      const pg = await sources[s.srcId].pj.getPage(s.srcPage);
-      const vp = pg.getViewport({ scale: 2, rotation: ((pg.rotate || 0) + s.rot + 360) % 360 });
-      const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-      const ctx = c.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-      await pg.render({ canvasContext: ctx, viewport: vp } as any).promise; pg.cleanup();
-      st.textContent = "Recognizing text…";
-      const { data } = await w.recognize(c);
-      await w.terminate(); c.width = c.height = 0;
-      out.value = data.text.trim();
-      st.textContent = "Done.";
-    } catch { st.textContent = "OCR failed. Check internet if using a language for the first time."; }
-    finally { run.disabled = false; }
-  };
 
   // Side-by-side Document Compare
   $("cmp-open").onclick = () => ($("cmp-dlg") as HTMLDialogElement).showModal();
@@ -1179,22 +1147,7 @@ import Seo from "../components/Seo.astro";
     status.textContent = "Building final PDF…";
     try {
       const srcDocs = await Promise.all(sources.map((s) => PDFDocument.load(s.bytes.slice(0), { ignoreEncryption: true })));
-      // Apply existing AcroForm edits onto source 0 before copying
-      if (detectedFields.length && srcDocs[0]) {
-        try {
-          const form = srcDocs[0].getForm();
-          for (const [k, v] of formEdits.entries()) {
-            try {
-              if (typeof v === "boolean") { const cb = form.getCheckBox(k); v ? cb.check() : cb.uncheck(); }
-              else form.getTextField(k).setText(v);
-            } catch {}
-          }
-          if (($("exp-flat") as HTMLInputElement).checked) form.flatten();
-        } catch {}
-      }
-
       const outDoc = await PDFDocument.create();
-      const outForm = outDoc.getForm();
       const font = await outDoc.embedFont(StandardFonts.HelveticaBold);
       const wmText = ($("wm-txt") as HTMLInputElement).value.trim();
       const hfText = ($("hf-txt") as HTMLInputElement).value.trim();
@@ -1277,6 +1230,14 @@ import Seo from "../components/Seo.astro";
               const pt = visToPdf(a.x * visW, (1 - a.y) * visH - fsz);
               try { outPg.drawText(a.text, { x: pt.x, y: pt.y, size: fsz, font, color: col, rotate: degrees(pgRot) }); } catch {}
             }
+          } else if (a.kind === "img") {
+            try {
+              const ib = await fetch(a.dataUrl).then((r) => r.arrayBuffer());
+              const im = a.dataUrl.includes("image/png") ? await outDoc.embedPng(ib) : await outDoc.embedJpg(ib);
+              const p1 = visToPdf(a.x * visW, (1 - a.y) * visH), p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
+              const rx = Math.min(p1.x, p2.x), ry = Math.min(p1.y, p2.y), rw = Math.abs(p2.x - p1.x), rh = Math.abs(p2.y - p1.y);
+              outPg.drawImage(im, { x: rx, y: ry, width: rw, height: rh, rotate: degrees(pgRot) });
+            } catch {}
           } else if (a.kind === "link") {
             const p1 = visToPdf(a.x * visW, (1 - a.y) * visH), p2 = visToPdf((a.x + a.w) * visW, (1 - (a.y + a.h)) * visH);
             const annot = outDoc.context.obj({
@@ -1289,15 +1250,6 @@ import Seo from "../components/Seo.astro";
           }
         }
 
-        // New fillable form fields created in Prepare Form
-        for (const fm of s.forms) {
-          const p1 = visToPdf(fm.x * visW, (1 - fm.y) * visH), p2 = visToPdf((fm.x + fm.w) * visW, (1 - (fm.y + fm.h)) * visH);
-          const rx = Math.min(p1.x, p2.x), ry = Math.min(p1.y, p2.y), rw = Math.abs(p2.x - p1.x), rh = Math.abs(p2.y - p1.y);
-          try {
-            if (fm.kind === "check") outForm.createCheckBox(fm.name).addToPage(outPg, { x: rx, y: ry, width: rw, height: rh });
-            else outForm.createTextField(fm.name).addToPage(outPg, { x: rx, y: ry, width: rw, height: rh });
-          } catch {}
-        }
 
         const sm = s.sig || (sigAll ? globalSig : undefined);
         if (sm && sigImg) {
@@ -1353,9 +1305,7 @@ import Seo from "../components/Seo.astro";
       const pw = ($("exp-pw") as HTMLInputElement).value;
       if (pw) {
         status.textContent = "Encrypting with AES-256…";
-        const encDoc = await PDFDocument.load(outBytes);
-        await lock(encDoc as any, { userPassword: pw, ownerPassword: pw });
-        outBytes = await encDoc.save();
+        outBytes = await lock(new Uint8Array(outBytes), pw, { algo: "aes256" });
       }
 
       const saved = await download(outBytes as BlobPart, base + "_studio.pdf", "application/pdf");
@@ -1402,13 +1352,13 @@ import Seo from "../components/Seo.astro";
   function updHist() { ($("gundo") as HTMLButtonElement).disabled = hi <= 0; ($("gredo") as HTMLButtonElement).disabled = hi >= hist.length - 1; }
   function resetHist(f: File) {
     hist = [snap()]; hi = 0; savedHi = 0; curName = f.name; fileStored = true; updHist();
-    saveSession("studio-file", { bytes: sources[0]?.bytes, name: f.name }); saveSession("studio-state", stateRec(hist[0]));
+    saveSession("studio-file", { files: sources.map((s) => ({ bytes: s.bytes, name: s.name })) }); saveSession("studio-state", stateRec(hist[0]));
   }
   function commit() {
     if (!sources.length || hi < 0) return;
     const s = snap(); if (hist[hi] === s) return;
     hist = hist.slice(0, hi + 1); hist.push(s); if (hist.length > 60) hist.shift(); hi = hist.length - 1; updHist();
-    if (!fileStored) { fileStored = true; saveSession("studio-file", { bytes: sources[0]?.bytes, name: curName }); }
+    if (!fileStored) { fileStored = true; saveSession("studio-file", { files: sources.map((s) => ({ bytes: s.bytes, name: s.name })) }); }
     clearTimeout(saveT); saveT = setTimeout(() => saveSession("studio-state", stateRec(s)), 700);
   }
   function jump(d: number) {
@@ -1437,16 +1387,48 @@ import Seo from "../components/Seo.astro";
     else if (!typing && !mod && k === "arrowleft") $("prev").click();
   });
   loadSession("studio-file").then(async (f: any) => {
-    if (!f || location.search.includes("shared=1")) return;
+    if (!f || location.search.includes("shared=1") || sources.length) return;
     const st: any = await loadSession("studio-state");
-    dispatchEvent(new CustomEvent("zx-toast", { detail: { msg: `Continue editing ${f.name}?`, label: "Restore", fn: async () => {
-      await load(new File([f.bytes], f.name, { type: "application/pdf" }));
+    const list = Array.isArray(f.files) ? f.files : f.bytes ? [{ bytes: f.bytes, name: f.name }] : [];
+    if (!list.length) return;
+    try {
+      await load(new File([list[0].bytes], list[0].name, { type: "application/pdf" }));
+      for (let i = 1; i < list.length; i++) {
+        await appendPdf(new File([list[i].bytes], list[i].name, { type: "application/pdf" }));
+      }
       if (st?.snap) {
         restoreSnap(st.snap); hist = [st.snap]; hi = 0; savedHi = 0;
         if (st.sig) { sigDataUrl = st.sig; sigAspect = st.aspect || 2.5; }
         updHist(); renderPage(); saveSession("studio-state", st);
       }
-    } } }));
+    } catch {}
+  });
+
+  // Swipe left/right on preview to jump pages
+  let swX = 0, swY = 0, swT = 0;
+  pv.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1 || pv.classList.contains("sel") || drag) { swT = 0; return; }
+    if (tab === "annotate" || tab === "redact" || tab === "crop") { swT = 0; return; }
+  }, { passive: true });
+
+  // Mobile quick tools bar below preview
+  document.querySelectorAll<HTMLButtonElement>("#mob-quick [data-mq]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const m = b.dataset.mq;
+      if (m === "export") { $("go").click(); return; }
+      if (m === "edit" || m === "highlight" || m === "pen") {
+        document.querySelector<HTMLButtonElement>('[data-tab="annotate"]')?.click();
+        document.querySelector<HTMLButtonElement>(`.sub-dock[data-panel="annotate"] [data-amode="${m}"]`)?.click();
+      } else if (m === "sign") {
+        document.querySelector<HTMLButtonElement>('[data-tab="sign"]')?.click();
+        if (!sigDataUrl) $("sig-draw-btn").click();
+        else $("sig-place").click();
+      } else if (m === "crop") {
+        document.querySelector<HTMLButtonElement>('[data-tab="crop"]')?.click();
+      } else if (m === "insert") {
+        document.querySelector<HTMLButtonElement>('[data-tab="insert"]')?.click();
+      }
+    });
   });
 
   // ---- zoom (select, Ctrl+wheel, pinch), text layer selection ----

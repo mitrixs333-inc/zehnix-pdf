@@ -26,7 +26,6 @@ export const coreMeta: Record<string, { cat: ToolCategory; tags: string }> = {
 export const more: [string, string, string, string][] = [
   ["/studio", "PDF Studio", "i-studio", "All-in-one workspace: edit pages, sign, annotate, redact, stamp and export."],
   ["/annotate", "Annotate & Fill", "i-annotate", "Fill PDF forms, add text notes, highlights, freehand ink and shapes."],
-  ["/ocr", "Offline OCR", "i-ocr", "Extract text from scanned PDFs and save searchable PDFs offline."],
   ["/protect", "Protect PDF", "i-protect", "Lock a PDF with AES-256 password encryption in your browser."],
   ["/organize", "Organize", "i-rotate", "Reorder, duplicate, rotate, reverse and delete pages."],
   ["/sign", "Sign", "i-sign", "Draw, upload or type your signature and place it on pages."],
@@ -43,7 +42,6 @@ export const more: [string, string, string, string][] = [
 export const moreMeta: Record<string, { cat: ToolCategory; tags: string }> = {
   "/studio": { cat: "edit", tags: "studio editor all in one workspace sign annotate redact stamp crop rotate" },
   "/annotate": { cat: "edit", tags: "annotate fill form text highlight draw pen box shape comment" },
-  "/ocr": { cat: "convert", tags: "ocr scan scanned searchable text extract tesseract urdu english" },
   "/protect": { cat: "security", tags: "protect lock password encrypt aes 256 secure" },
   "/organize": { cat: "organize", tags: "organize reorder rotate duplicate reverse blank delete pages" },
   "/sign": { cat: "edit", tags: "sign signature draw upload type e-sign" },

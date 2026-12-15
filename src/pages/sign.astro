@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Sign a PDF online, free and private | Zehnix-PDF" description="Draw, upload or type your signature, clean up the background and place it on a PDF in your browser. Nothing is uploaded." path="/sign" narrow>
 <main class="tool" id="main">
   <ToolHead title="Sign PDF" lede="Draw, upload or type your signature, tap where it goes, save." />
-  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
 
@@ -18,9 +18,9 @@ import Seo from "../components/Seo.astro";
       <b>2. Place and resize on page</b>
       <div class="row">
         <button id="prev" class="btn sm" type="button">Previous</button>
-        <span id="pg"></span>
+        <input id="pjump" class="pjump-in" type="number" min="1" value="1" aria-label="Jump to page" /><span id="pg"></span>
         <button id="next" class="btn sm" type="button">Next</button>
-        <button id="zoom" class="btn sm" type="button" aria-pressed="false">Zoom 2×</button>
+        <button id="z-out" class="btn sm" type="button" aria-label="Zoom out">−</button><select id="zoom-sel" class="zoom-sel" aria-label="Zoom level"><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select><button id="z-in" class="btn sm" type="button" aria-label="Zoom in">+</button>
         <button id="rm" class="btn sm" type="button">Remove here</button>
         <button id="apply-all" class="btn sm" type="button">Apply to all pages</button>
         <button id="apply-rest" class="btn sm" type="button">Skip page 1</button>
@@ -32,13 +32,14 @@ import Seo from "../components/Seo.astro";
         <button id="sz-m" class="btn sm" type="button">M</button>
         <button id="sz-l" class="btn sm" type="button">L</button>
         <button id="sz-up" class="btn sm" type="button" aria-label="Larger">+</button>
-        <label class="check" style="margin-left:.25rem"><input id="lock-ar" type="checkbox" checked />Keep aspect ratio</label>
+        <label class="check" style="margin-left:.25rem"><input id="lock-ar" type="checkbox" />Lock aspect ratio</label>
       </div>
       <div class="pv-wrap">
         <div id="pv" class="pv">
           <canvas id="view" aria-label="Page preview. Tap to place the signature."></canvas>
           <div id="mark" class="mark" hidden>
             <img id="mark-img" alt="" />
+            <button id="mark-del" class="mark-del" type="button" aria-label="Remove signature">×</button>
             <div id="mark-h" class="mark-h" aria-label="Drag to resize"></div>
           </div>
         </div>
@@ -100,7 +101,7 @@ import Seo from "../components/Seo.astro";
       <p id="sum" aria-live="polite"></p>
       <p id="status" role="status" aria-live="polite"></p>
       <button id="go" class="btn pri" type="button">Save signed PDF</button>
-          <div class="chain"><span>Next:</span><button id="to-comp" class="btn sm" type="button">Save &amp; compress</button></div>
+          <div id="chain" class="chain"></div>
     </div>
       </aside>
     </div>
@@ -140,7 +141,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { PDFDocument, degrees } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, handOff, isPdf, baseName, takeShared, wireDrop, scrollToTool, mountHandoff } from "../scripts/util";
 
   const MAX = cap(100);
   const REM_KEY = "zehnix-pdf-saved-sig";
@@ -364,7 +365,9 @@ import Seo from "../components/Seo.astro";
     const page = await doc.getPage(cur), v0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 900 / v0.width });
     const c = $("view") as HTMLCanvasElement; c.width = vp.width; c.height = vp.height;
     await page.render({ canvasContext: c.getContext("2d")!, viewport: vp }).promise; page.cleanup();
-    $("pg").textContent = `Page ${cur} of ${n}`;
+    $("pg").textContent = `of ${n}`;
+    ($("pjump") as HTMLInputElement).value = String(cur);
+    ($("pjump") as HTMLInputElement).max = String(n);
     ($("prev") as HTMLButtonElement).disabled = cur === 1; ($("next") as HTMLButtonElement).disabled = cur === n;
     renderMark();
   }
@@ -381,7 +384,10 @@ import Seo from "../components/Seo.astro";
 
   // Drag to move & corner handle to resize
   let dragMode: "move" | "resize" | null = null, startX = 0, startY = 0, origP: Place | null = null;
+  $("mark-del").onpointerdown = (e) => e.stopPropagation();
+  $("mark-del").onclick = (e) => { e.stopPropagation(); place.delete(cur); renderMark(); };
   $("mark").onpointerdown = (e) => {
+    if ((e.target as HTMLElement).id === "mark-del") return;
     const p = place.get(cur); if (!p) return;
     e.stopPropagation();
     dragMode = (e.target as HTMLElement).id === "mark-h" ? "resize" : "move";
@@ -423,17 +429,53 @@ import Seo from "../components/Seo.astro";
   $("sz-m").onclick = () => nudgeSize(24, true);
   $("sz-l").onclick = () => nudgeSize(36, true);
   $("lock-ar").onchange = () => { const p = place.get(cur); if (p && ($("lock-ar") as HTMLInputElement).checked) { p.hPct = 0; renderMark(); } };
-  $("zoom").onclick = () => {
-    const z = $("pv").classList.toggle("zoom");
-    $("zoom").setAttribute("aria-pressed", String(z));
+  let zoomLvl = 1;
+  const pvEl = $("pv");
+  function setZoom(z: number) {
+    zoomLvl = Math.min(3.5, Math.max(1, Math.round(z * 100) / 100));
+    pvEl.style.maxWidth = zoomLvl === 1 ? "38rem" : "none";
+    pvEl.style.width = zoomLvl === 1 ? "100%" : (zoomLvl * 100) + "%";
+    const sel = $("zoom-sel") as HTMLSelectElement;
+    const near = ["1", "1.5", "2", "3"].reduce((a, b) => Math.abs(+b - zoomLvl) < Math.abs(+a - zoomLvl) ? b : a);
+    sel.value = Math.abs(+near - zoomLvl) < 0.15 ? near : "1";
     renderMark();
-  };
+  }
+  $("z-in").onclick = () => setZoom(zoomLvl + 0.5);
+  $("z-out").onclick = () => setZoom(zoomLvl - 0.5);
+  $("zoom-sel").onchange = () => setZoom(+($("zoom-sel") as HTMLSelectElement).value);
+  pvEl.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    setZoom(zoomLvl + (e.deltaY < 0 ? 0.25 : -0.25));
+  }, { passive: false });
+  const sPtrs = new Map<number, { x: number; y: number }>();
+  let sPinchD = 0, sPinchZ = 1, sPinchLock = false;
+  pvEl.addEventListener("pointerdown", (e) => {
+    sPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (sPtrs.size >= 2) {
+      sPinchLock = true; dragMode = null;
+      const pts = [...sPtrs.values()];
+      sPinchD = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      sPinchZ = zoomLvl;
+    }
+  }, true);
+  pvEl.addEventListener("pointermove", (e) => {
+    if (sPtrs.has(e.pointerId)) sPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (sPtrs.size >= 2) {
+      const pts = [...sPtrs.values()];
+      setZoom(sPinchZ * ((Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1) / sPinchD));
+    }
+  });
+  const endSPtr = (e: PointerEvent) => { sPtrs.delete(e.pointerId); if (sPtrs.size === 0) sPinchLock = false; };
+  pvEl.addEventListener("pointerup", endSPtr);
+  pvEl.addEventListener("pointercancel", endSPtr);
 
   $("rm").onclick = () => { place.delete(cur); renderMark(); };
   $("apply-all").onclick = () => { const p = place.get(cur); if (!p) return err("Place your signature on this page first."); err(); for (let k = 1; k <= n; k++) place.set(k, { ...p }); renderMark(); };
   $("apply-rest").onclick = () => { const p = place.get(cur); if (!p) return err("Place your signature on this page first."); err(); for (let k = 2; k <= n; k++) place.set(k, { ...p }); renderMark(); };
   $("prev").onclick = () => { if (cur > 1) { cur--; show(); } };
   $("next").onclick = () => { if (cur < n) { cur++; show(); } };
+  $("pjump").onchange = () => { const p = Math.max(1, Math.min(n, Math.floor(+($("pjump") as HTMLInputElement).value || 1))); if (p !== cur) { cur = p; show(); } else ($("pjump") as HTMLInputElement).value = String(cur); };
 
   async function load(f: File) {
     err();
@@ -443,12 +485,12 @@ import Seo from "../components/Seo.astro";
     catch (e: any) { return err(e?.name === "PasswordException" ? "This PDF is password-protected. Remove the password first." : "That does not look like a valid PDF."); }
     base = baseName(f); n = doc.numPages; cur = 1; place.clear();
     $("fname").textContent = f.name; $("pages").textContent = String(n);
-    $("drop").hidden = true; $("tool").hidden = false; show();
+    $("drop").hidden = true; $("tool").hidden = false; await show(); scrollToTool();
   }
 
-  async function run(next?: string) {
-    if (!place.size || !pdfBytes) return;
-    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement; go.disabled = tc.disabled = true; err(); $("status").textContent = "Saving…";
+  async function run(retBytes = false): Promise<Uint8Array | null> {
+    if (!place.size || !pdfBytes) return null;
+    const go = $("go") as HTMLButtonElement; go.disabled = true; err(); $("status").textContent = "Saving…";
     try {
       const pdf = await PDFDocument.load(pdfBytes), pages = pdf.getPages();
       const cache = new Map<Uint8Array, any>();
@@ -469,18 +511,19 @@ import Seo from "../components/Seo.astro";
       }
       const out = await pdf.save();
       const outName = base + "_signed.pdf";
-      if (next) return await handOff(out as BlobPart, outName, "application/pdf", next);
+      if (retBytes) return out;
       const saved = await download(out as BlobPart, outName, "application/pdf");
+      return out;
       $("status").textContent = saved ? `Done. Saved (${fmt(out.length)}).` : "";
-    } catch { $("status").textContent = ""; err("Could not sign this PDF. It may be damaged or encrypted."); }
-    finally { go.disabled = tc.disabled = false; }
+    } catch { $("status").textContent = ""; err("Could not sign this PDF. It may be damaged or encrypted."); return null; }
+    finally { go.disabled = false; }
   }
 
   const input = $("file") as HTMLInputElement;
   wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
   $("reset").onclick = () => { doc?.destroy(); doc = null; pdfBytes = null; place.clear(); $("tool").hidden = true; $("drop").hidden = false; err(); };
   $("go").onclick = () => run();
-  $("to-comp").onclick = () => run("/compress");
+  mountHandoff($("chain"), "/sign", async () => { const b = await run(true); return b ? { bytes: b, name: base + "_signed.pdf" } : null; });
   takeShared().then((fs) => fs[0] && load(fs[0]));
 </script>
 </Base>

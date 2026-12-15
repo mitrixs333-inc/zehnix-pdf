@@ -1,41 +1,7 @@
 const $ = (id: string) => document.getElementById(id);
 let toastTimer: number | undefined;
 
-// Theme toggle (dark / light), persisted in localStorage
-const THEME_KEY = "zehnix-pdf-theme";
-function syncThemeBtn(mode: string) {
-  const tbtn = $("theme-btn");
-  if (!tbtn) return;
-  const isLight = mode === "light";
-  tbtn.setAttribute("aria-pressed", String(isLight));
-  tbtn.setAttribute("aria-label", isLight ? "Switch to dark theme" : "Switch to light theme");
-  tbtn.title = isLight ? "Switch to dark theme" : "Switch to light theme";
-}
-function applyTheme(t: string | null) {
-  const root = document.documentElement;
-  const tc = $("meta-tc") as HTMLMetaElement | null;
-  let resolved = "dark";
-  if (t === "light" || t === "dark") {
-    root.dataset.theme = t;
-    resolved = t;
-    if (tc) tc.content = t === "light" ? "#FFF5F5" : "#0D090F";
-  } else {
-    delete root.dataset.theme;
-    resolved = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-    if (tc) tc.content = resolved === "light" ? "#FFF5F5" : "#0D090F";
-  }
-  syncThemeBtn(resolved);
-}
-try { applyTheme(localStorage.getItem(THEME_KEY)); } catch {}
-const tbtn = $("theme-btn");
-if (tbtn) {
-  tbtn.onclick = () => {
-    const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-    const next = cur === "light" ? "dark" : "light";
-    applyTheme(next);
-    try { localStorage.setItem(THEME_KEY, next); } catch {}
-  };
-}
+// Theme toggle is handled synchronously by /theme.js
 
 const toast = (msg: string, btn?: { label: string; fn: () => void }) => {
   const t = $("toast")!;
@@ -52,6 +18,7 @@ const toast = (msg: string, btn?: { label: string; fn: () => void }) => {
   }
   t.hidden = false;
 };
+addEventListener("zx-toast", (e: any) => { if (e?.detail?.msg) toast(e.detail.msg, e.detail.label && e.detail.fn ? { label: e.detail.label, fn: e.detail.fn } : undefined); });
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   const had = !!navigator.serviceWorker.controller;

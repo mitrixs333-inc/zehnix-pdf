@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Compress PDF online, free and private | Zehnix-PDF" description="Reduce PDF size in your browser. Light, smart or aggressive compression, or hit a target size. Nothing is uploaded." path="/compress" narrow>
 <main class="tool" id="main">
   <ToolHead title="Compress PDF" lede="Make a PDF smaller. Choose how much to give up." />
-  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut" id="orig"></span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
     <div class="ws">
@@ -23,9 +23,8 @@ import Seo from "../components/Seo.astro";
           <p id="notes"></p>
           <div class="row">
             <button id="dl" class="btn pri" type="button">Download</button>
-            <button id="to-sign" class="btn sm" type="button">Sign this PDF</button>
-            <button id="to-split" class="btn sm" type="button">Split this PDF</button>
           </div>
+          <div id="chain" class="chain"></div>
         </div>
       </div>
 
@@ -58,7 +57,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import { pdfjs, pdfOpts } from "../scripts/pdfjs";
   import { PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFDict } from "pdf-lib";
-  import { cap, mbText, download, handOff, fmt, takeShared, wireDrop } from "../scripts/util";
+  import { cap, mbText, download, mountHandoff, scrollToTool, fmt, takeShared, wireDrop } from "../scripts/util";
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const N = PDFName.of;
@@ -249,11 +248,11 @@ import Seo from "../components/Seo.astro";
     $("status").textContent = "";
     $("res").hidden = false;
     if (b >= a) {
-      out = null; $("dl").hidden = true; $("to-sign").hidden = true; $("to-split").hidden = true;
+      out = null; $("dl").hidden = true; 
       $("stats").textContent = `Before ${fmt(a)}, after ${fmt(b)}. Not smaller than the original.`;
       notes.push("Your original file is already well optimized at this level. Try a stronger level.");
     } else {
-      out = bytes; $("dl").hidden = false; $("to-sign").hidden = false; $("to-split").hidden = false;
+      out = bytes; $("dl").hidden = false; 
       $("stats").textContent = `Before ${fmt(a)}, after ${fmt(b)} (${Math.round((1 - b / a) * 100)}% smaller)`;
     }
     $("notes").textContent = notes.join(" ");
@@ -266,6 +265,7 @@ import Seo from "../components/Seo.astro";
     src = await f.arrayBuffer(); name = f.name.replace(/\.pdf$/i, "");
     $("fname").textContent = f.name; $("orig").textContent = fmt(f.size);
     $("drop").hidden = true; $("tool").hidden = false; $("res").hidden = true;
+    scrollToTool();
   }
   const sync = () => {
     const isLight = lvl() === "light";
@@ -282,8 +282,7 @@ import Seo from "../components/Seo.astro";
   $("go").onclick = run;
   $("cancel").onclick = () => (cancelled = true);
   $("dl").onclick = () => out && download(out as BlobPart, `${name}_compressed.pdf`, "application/pdf");
-  $("to-sign").onclick = () => out && handOff(out as BlobPart, `${name}_compressed.pdf`, "application/pdf", "/sign");
-  $("to-split").onclick = () => out && handOff(out as BlobPart, `${name}_compressed.pdf`, "application/pdf", "/split");
+  mountHandoff($("chain"), "/compress", async () => out ? { bytes: out, name: `${name}_compressed.pdf` } : null);
   takeShared().then((fs) => fs[0] && load(fs[0]));
   sync();
 </script>

@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="PDF to text, free and private | Zehnix-PDF" description="Copy or download the text from a PDF in your browser. Nothing is uploaded." path="/pdf-to-text" narrow>
 <main class="tool" id="main">
   <ToolHead title="PDF to text" lede="Pull the text out of a PDF to copy or save." />
-  <DropZone title="Choose a PDF" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut"><span id="pages"></span> pages</span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
     <progress id="bar" max="1" value="0" hidden aria-label="Progress"></progress>

@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Merge PDF files online, free and private | Zehnix-PDF" description="Combine several PDFs into one in your browser, with optional per-file page ranges. Files never leave your device." path="/merge" narrow>
 <main class="tool" id="main">
   <ToolHead title="Merge PDF" lede="Combine several PDFs into one, in your order — even picking specific page ranges per file." />
-  <DropZone title="Choose PDFs" hint="or drop them here. Up to 300 MB in total (60 MB on phones)." accept="application/pdf,.pdf" multiple />
+  <DropZone title="Choose PDFs" hint="or drop them here. Processed locally on your device." accept="application/pdf,.pdf" multiple />
   <section id="tool" hidden>
     <div class="ws">
       <div class="ws-main">
@@ -30,21 +30,17 @@ import Seo from "../components/Seo.astro";
           <p id="status" role="status" aria-live="polite"></p>
           <button id="go" class="btn pri" type="button">Merge and download</button>
           <button id="cancel" class="btn" type="button" hidden>Cancel</button>
-          <div class="chain">
-            <span>Next:</span>
-            <button id="to-comp" class="btn sm" type="button">Merge &amp; compress</button>
-            <button id="to-stamp" class="btn sm" type="button">Merge &amp; number</button>
-          </div>
+          <div id="chain" class="chain"></div>
         </div>
       </aside>
     </div>
   </section>
-  <Seo h="Merge PDFs without uploading" p="Add your PDFs, optionally pick page ranges per file, order them with the arrows and download one file. Everything runs in your browser." steps={["Choose two or more PDFs.","Order them or enter optional page ranges (e.g. 1-3).","Tap Merge and download."]} faq={[["Can I merge only specific pages from a PDF?","Yes. Enter a page range like 1-3, 5 in that file's range box, or leave it blank for all pages."],["Is there a file limit?","Up to 300 MB in total on a computer and 60 MB on phones."]]} />
+  <Seo h="Merge PDFs without uploading" p="Add your PDFs, optionally pick page ranges per file, order them with the arrows and download one file. Everything runs in your browser." steps={["Choose two or more PDFs.","Order them or enter optional page ranges (e.g. 1-3).","Tap Merge and download."]} faq={[["Can I merge only specific pages from a PDF?","Yes. Enter a page range like 1-3, 5 in that file's range box, or leave it blank for all pages."],["Is there a file limit?","There is no fixed MB limit; your browser processes as much as your device memory can handle."]]} />
 </main>
 <script>
   import { PDFDocument } from "pdf-lib";
   import { openPdf } from "../scripts/pdfjs";
-  import { $, cap, mbText, baseName, download, handOff, fmt, takeShared, wireDrop } from "../scripts/util";
+  import { $, cap, mbText, baseName, download, mountHandoff, scrollToTool, fmt, takeShared, wireDrop } from "../scripts/util";
   const MAX = cap(300);
   type Item = { file: File; pages: number | null; range: string; doc?: PDFDocument; thumb?: string };
   const items: Item[] = [];
@@ -109,8 +105,6 @@ import Seo from "../components/Seo.astro";
     const ready = items.length >= 2 || (items.length === 1 && items[0].range.trim().length > 0);
     $("sum").textContent = items.length < 2 ? "Add at least 2 PDFs (or enter a range)." : `${items.length} files, ${fmt(total())}`;
     ($("go") as HTMLButtonElement).disabled = !ready;
-    ($("to-comp") as HTMLButtonElement).disabled = !ready;
-    ($("to-stamp") as HTMLButtonElement).disabled = !ready;
   }
 
   async function add(fs: File[]) {
@@ -139,14 +133,15 @@ import Seo from "../components/Seo.astro";
         it.pages = 0;
       }
       show();
+      scrollToTool();
     }
   }
 
-  async function run(next?: string) {
+  async function run(next?: string): Promise<any> {
     cancelled = false;
     const bar = $("bar") as HTMLProgressElement;
-    const go = $("go") as HTMLButtonElement, tc = $("to-comp") as HTMLButtonElement, ts = $("to-stamp") as HTMLButtonElement;
-    go.hidden = tc.hidden = ts.hidden = true; $("cancel").hidden = false; bar.hidden = false; err();
+    const go = $("go") as HTMLButtonElement;
+    go.hidden = true; $("cancel").hidden = false; bar.hidden = false; err();
     try {
       const out = await PDFDocument.create();
       for (let i = 0; i < items.length; i++) {
@@ -166,14 +161,14 @@ import Seo from "../components/Seo.astro";
       $("status").textContent = "Saving…";
       const bytes = await out.save();
       const outName = baseName(items[0].file) + "_merged.pdf";
-      if (next) return await handOff(bytes as BlobPart, outName, "application/pdf", next);
+      if (next === "__bytes__") return bytes;
       const saved = await download(bytes as BlobPart, outName, "application/pdf");
       $("status").textContent = saved ? `Done. ${out.getPageCount()} pages (${fmt(bytes.length)}).` : "";
     } catch (e: any) {
       $("status").textContent = ""; err(e?.message === "cancelled" ? "Cancelled." : e?.message || "Merge failed.");
     } finally {
       bar.hidden = true; $("cancel").hidden = true;
-      go.hidden = tc.hidden = ts.hidden = false;
+      go.hidden = false;
     }
   }
 
@@ -182,8 +177,7 @@ import Seo from "../components/Seo.astro";
   $("add").onclick = () => input.click();
   $("rev").onclick = () => { items.reverse(); show(); };
   $("go").onclick = () => run();
-  $("to-comp").onclick = () => run("/compress");
-  $("to-stamp").onclick = () => run("/stamp");
+  mountHandoff($("chain"), "/merge", async () => { const b = await run("__bytes__"); return b ? { bytes: b, name: baseName(items[0].file) + "_merged.pdf" } : null; });
   $("cancel").onclick = () => (cancelled = true);
   takeShared().then((fs) => fs.length && add(fs));
   show();

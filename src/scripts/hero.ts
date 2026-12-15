@@ -71,3 +71,14 @@ mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, 
 
 document.fonts.ready.then(() => ScrollTrigger.refresh());
 addEventListener("load", () => ScrollTrigger.refresh());
+
+window.addEventListener("zx-filter", (e: any) => {
+  const filtering = !!e?.detail?.filtering;
+  document.querySelectorAll<HTMLElement>("#tools .card:not([hidden])").forEach((c) => {
+    gsap.killTweensOf(c);
+    if (filtering || c.getBoundingClientRect().top < window.innerHeight * 0.95) {
+      gsap.set(c, { opacity: 1, y: 0 });
+    }
+  });
+  ScrollTrigger.refresh();
+});

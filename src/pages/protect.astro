@@ -8,7 +8,7 @@ import Seo from "../components/Seo.astro";
 <Base title="Protect a PDF with AES-256 password, free and private | Zehnix-PDF" description="Encrypt any PDF with a strong AES-256 password right in your browser. Nothing is uploaded." path="/protect" narrow>
 <main class="tool" id="main">
   <ToolHead title="Protect PDF" lede="Lock a PDF with AES-256 password encryption so only people with the password can open it." />
-  <DropZone title="Choose a PDF to lock" hint="or drop it here. Up to 100 MB (60 MB on phones)." accept="application/pdf,.pdf" />
+  <DropZone title="Choose a PDF to lock" hint="or drop it here. Processed locally on your device." accept="application/pdf,.pdf" />
   <section id="tool" hidden>
     <div class="filebar"><div><strong id="fname"></strong><span class="mut" id="fsize"></span></div><button id="reset" class="btn sm" type="button">Change file</button></div>
     <div class="card sub">
@@ -37,11 +37,8 @@ import Seo from "../components/Seo.astro";
     </div>
     <div id="res" class="card" hidden>
       <p id="stats"></p>
-      <div class="chain">
-        <span>Next:</span>
-        <button class="btn sm" data-dest="/unlock" type="button">Test Unlock</button>
-        <button class="btn sm" id="again" type="button">Protect another</button>
-      </div>
+      <div id="chain" class="chain"></div>
+      <div class="row" style="margin:.4rem 0 0"><button class="btn sm" id="again" type="button">Protect another</button></div>
     </div>
   </section>
   <Seo h="Encrypt a PDF privately" p="Password-protect contracts, IDs, or financial statements before emailing or storing them. Encryption runs 100% locally in your browser using Web Crypto." steps={["Choose the PDF you want to lock.","Enter and confirm your password.","Tap Encrypt and save."]} faq={[["What encryption standard is used?","Zehnix-PDF uses ISO 32000 AES-256 (V5/R6), compatible with Adobe Acrobat, Chrome, Edge, and modern PDF viewers."],["Can I recover a forgotten password?","No. Because your password never leaves your device, lost passwords cannot be recovered."]]} />
@@ -49,7 +46,7 @@ import Seo from "../components/Seo.astro";
 <script>
   import * as pdfLib from "pdf-lib";
   import { configure, lock } from "pdf-lib-encrypt";
-  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, handOff } from "../scripts/util";
+  import { $, cap, fmt, mbText, download, isPdf, baseName, takeShared, wireDrop, mountHandoff, scrollToTool } from "../scripts/util";
 
   configure(pdfLib);
 
@@ -65,6 +62,7 @@ import Seo from "../components/Seo.astro";
       bytes = b; outBytes = null; base = baseName(f);
       $("fname").textContent = f.name; $("fsize").textContent = fmt(f.size);
       $("drop").hidden = true; $("tool").hidden = false; $("res").hidden = true;
+    scrollToTool();
       ($("pw1") as HTMLInputElement).value = "";
       ($("pw2") as HTMLInputElement).value = "";
       updateStrength("");
@@ -132,9 +130,7 @@ import Seo from "../components/Seo.astro";
   wireDrop($("drop"), input, (fs) => fs[0] && load(fs[0]));
   $("reset").onclick = $("again").onclick = () => { bytes = null; outBytes = null; $("tool").hidden = true; $("drop").hidden = false; err(); };
   $("go").onclick = run;
-  document.querySelectorAll<HTMLButtonElement>("[data-dest]").forEach((b) => {
-    b.onclick = () => outBytes && handOff(outBytes as BlobPart, base + "_protected.pdf", "application/pdf", b.dataset.dest!);
-  });
+  mountHandoff($("chain"), "/protect", async () => outBytes ? { bytes: outBytes, name: base + "_protected.pdf" } : null);
   takeShared().then((fs) => fs[0] && load(fs[0]));
 </script>
 </Base>

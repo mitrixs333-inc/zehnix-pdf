@@ -119,10 +119,56 @@ export const $ = <T extends HTMLElement>(id: string) => document.getElementById(
 export const yieldUI = () => new Promise((r) => setTimeout(r));
 export const isPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 export const baseName = (f: File) => f.name.replace(/\.[^.]+$/, "") || "document";
-export const cap = (mb: number) => {
-  const small = matchMedia("(pointer:coarse)").matches || ((navigator as any).deviceMemory ?? 8) <= 4;
-  return (small ? Math.min(mb, 60) : mb) * 1048576;
-};
+export const cap = (_mb: number) => Number.MAX_SAFE_INTEGER;
+export function scrollToTool(el?: HTMLElement | null) {
+  const t = el || document.getElementById("tool");
+  if (!t) return;
+  requestAnimationFrame(() => {
+    t.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+}
+export const HANDOFF_TOOLS: [string, string][] = [
+  ["/studio", "PDF Studio"],
+  ["/compress", "Compress"],
+  ["/sign", "Sign"],
+  ["/annotate", "Annotate"],
+  ["/stamp", "Numbers & Watermark"],
+  ["/crop", "Crop PDF"],
+  ["/organize", "Organize"],
+  ["/redact", "Redact PDF"],
+  ["/protect", "Protect PDF"],
+  ["/unlock", "Unlock PDF"],
+  ["/metadata", "Metadata"],
+  ["/split", "Split"],
+  ["/merge", "Merge"],
+  ["/pdf-to-images", "PDF to images"],
+  ["/pdf-to-text", "PDF to text"],
+];
+export function mountHandoff(container: HTMLElement, currentPath: string, getFile: () => Promise<{ bytes: Uint8Array | ArrayBuffer; name: string } | null>) {
+  container.textContent = "";
+  const lbl = document.createElement("span");
+  lbl.textContent = "Edit further in:";
+  const sel = document.createElement("select");
+  sel.className = "chain-sel";
+  sel.setAttribute("aria-label", "Open edited PDF in another tool");
+  HANDOFF_TOOLS.filter(([p]) => p !== currentPath).forEach(([p, label]) => {
+    const o = document.createElement("option");
+    o.value = p; o.textContent = label;
+    sel.append(o);
+  });
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "btn sm"; btn.textContent = "Open";
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const f = await getFile();
+      if (f) await handOff(f.bytes as BlobPart, f.name, "application/pdf", sel.value);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  container.append(lbl, sel, btn);
+}
 export const mbText = (b: number) => Math.round(b / 1048576) + " MB";
 
 // Dialog that asks for one line of text. Resolves null on cancel.
