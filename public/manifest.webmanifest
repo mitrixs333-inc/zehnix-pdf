@@ -16,10 +16,10 @@
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "PDF Studio", "url": "/studio", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Split PDF", "url": "/split", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Merge PDF", "url": "/merge", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Compress PDF", "url": "/compress", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Images to PDF", "url": "/images-to-pdf", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Compress PDF", "url": "/compress", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ],
   "share_target": {
     "action": "/share-target",

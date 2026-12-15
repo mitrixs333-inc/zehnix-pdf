@@ -3,16 +3,28 @@ let toastTimer: number | undefined;
 
 // Theme toggle (dark / light), persisted in localStorage
 const THEME_KEY = "zehnix-pdf-theme";
+function syncThemeBtn(mode: string) {
+  const tbtn = $("theme-btn");
+  if (!tbtn) return;
+  const isLight = mode === "light";
+  tbtn.setAttribute("aria-pressed", String(isLight));
+  tbtn.setAttribute("aria-label", isLight ? "Switch to dark theme" : "Switch to light theme");
+  tbtn.title = isLight ? "Switch to dark theme" : "Switch to light theme";
+}
 function applyTheme(t: string | null) {
   const root = document.documentElement;
   const tc = $("meta-tc") as HTMLMetaElement | null;
+  let resolved = "dark";
   if (t === "light" || t === "dark") {
     root.dataset.theme = t;
+    resolved = t;
     if (tc) tc.content = t === "light" ? "#FFF5F5" : "#0D090F";
   } else {
     delete root.dataset.theme;
-    if (tc) tc.content = matchMedia("(prefers-color-scheme: light)").matches ? "#FFF5F5" : "#0D090F";
+    resolved = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    if (tc) tc.content = resolved === "light" ? "#FFF5F5" : "#0D090F";
   }
+  syncThemeBtn(resolved);
 }
 try { applyTheme(localStorage.getItem(THEME_KEY)); } catch {}
 const tbtn = $("theme-btn");
@@ -98,24 +110,9 @@ if (errEl) new MutationObserver(() => { if (errEl.textContent) errEl.scrollIntoV
 const activeChip = document.querySelector<HTMLElement>('.chips a[aria-current="page"]');
 if (activeChip) activeChip.scrollIntoView({ inline: "center", block: "nearest", behavior: "auto" });
 
-// Re-sync theme when restored from browser back/forward cache
-addEventListener("pageshow", () => { try { applyTheme(localStorage.getItem(THEME_KEY)); } catch {} });
-
-// File-name preference, rename hint and toast events from tools
-const ASK = "zehnix-pdf-askname", HINT = "zehnix-pdf-rename-hint";
-const getAsk = () => { try { return localStorage.getItem(ASK) === "1"; } catch { return false; } };
-const setAsk = (v: boolean) => { try { localStorage.setItem(ASK, v ? "1" : "0"); } catch {} };
-const askBox = $("askname") as HTMLInputElement | null;
-if (askBox) { askBox.checked = getAsk(); askBox.onchange = () => setAsk(askBox.checked); }
-addEventListener("zx-toast", (e) => {
-  const d = (e as CustomEvent).detail;
-  toast(d.msg, d.label ? { label: d.label, fn: () => { $("toast")!.hidden = true; d.fn(); } } : undefined);
-  if (d.label) setTimeout(() => { const t = $("toast"); if (t) t.hidden = true; }, 15000);
-});
-addEventListener("zx-saved", (e) => {
-  const d = (e as CustomEvent).detail;
-  let seen = false; try { seen = localStorage.getItem(HINT) === "1"; } catch {}
-  if (seen || d.asked) return;
-  try { localStorage.setItem(HINT, "1"); } catch {}
-  dispatchEvent(new CustomEvent("zx-toast", { detail: { msg: `Saved as ${d.name}. Want to choose the file name next time?`, label: "Ask for name", fn: () => { setAsk(true); if (askBox) askBox.checked = true; } } }));
-});
+// Sync askname checkbox across pages
+const ask = $("askname") as HTMLInputElement | null;
+if (ask) {
+  try { ask.checked = localStorage.getItem("zehnix-pdf-askname") === "1"; } catch {}
+  ask.onchange = () => { try { localStorage.setItem("zehnix-pdf-askname", ask.checked ? "1" : "0"); } catch {} };
+}

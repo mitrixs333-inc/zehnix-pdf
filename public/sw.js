@@ -46,7 +46,7 @@ async function share(req) {
   let i = 0;
   for (const f of fs) await c.put("/shared/" + String(i++).padStart(3, "0"), new Response(f, { headers: { "x-name": encodeURIComponent(f.name), "content-type": f.type } }));
   const pdfs = fs.filter((f) => f.type === "application/pdf").length;
-  const dest = pdfs > 1 ? "/merge" : pdfs === 1 && fs.length === 1 ? "/split" : "/images-to-pdf";
+  const dest = pdfs > 1 ? "/merge" : pdfs === 1 && fs.length === 1 ? "/studio" : "/images-to-pdf";
   return Response.redirect(new URL(dest + "?shared=1", location.origin).href, 303);
 }
 

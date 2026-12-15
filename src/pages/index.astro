@@ -1,6 +1,8 @@
 ---
 import Base from "../layouts/Base.astro";
-import { more } from "../data/tools";
+import { coreMeta, more, moreMeta } from "../data/tools";
+const studioCard = more.find((t) => t[0] === "/studio")!;
+const restMore = more.filter((t) => t[0] !== "/studio");
 ---
 <Base tools={false} title="Zehnix-PDF: free private PDF tools in your browser" description="Split, merge, compress, sign, unlock and organize PDFs without uploading. Everything runs on your device.">
   <div class="prog" aria-hidden="true"></div>
@@ -10,7 +12,7 @@ import { more } from "../data/tools";
       <div class="copy">
         <h1>Your PDFs <mark>never leave</mark> your device.</h1>
         <p class="sub">Edit, sign, OCR, compress and split PDFs right in your browser. No upload, no account, no watermark.</p>
-        <p class="ctas"><button id="hero-open" class="btn pri lg" type="button">Open PDF</button><a class="btn lg" href="#tools">All tools</a></p>
+        <p class="ctas"><button id="hero-open" class="btn pri lg" type="button">Open PDF</button><a class="btn lg" href="/studio">Open PDF Studio</a></p>
         <p class="drop-hint">Or drop a PDF anywhere here to jump into any tool</p>
         <input id="hero-file" type="file" accept="application/pdf,.pdf" hidden />
       </div>
@@ -33,9 +35,9 @@ import { more } from "../data/tools";
           </g>
           <line id="seam" x1="280" y1="22" x2="280" y2="498" />
           <g id="chip">
-            <rect x="188" y="236" width="184" height="46" rx="12" fill="#DC2626" />
-            <g fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="204" y="252" width="14" height="11" rx="2" /><path d="M207 252v-3a4 4 0 0 1 8 0v3" /></g>
-            <text x="228" y="264" fill="#FFFFFF" font-size="15" font-weight="700" font-family="system-ui,sans-serif">On your device</text>
+            <rect class="chip-bg" x="188" y="236" width="184" height="46" rx="12" />
+            <g class="chip-ic" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="204" y="252" width="14" height="11" rx="2" /><path d="M207 252v-3a4 4 0 0 1 8 0v3" /></g>
+            <text class="chip-tx" x="228" y="264" font-size="15" font-weight="700">On your device</text>
           </g>
         </svg>
       </div>
@@ -45,11 +47,11 @@ import { more } from "../data/tools";
 
   <section class="promise wrap" aria-labelledby="p-h">
     <h2 id="p-h" class="vh">How it stays private</h2>
-    <p id="promise">Most PDF sites upload your file to someone else's computer. Zehnix-PDF is a small program that runs inside your browser tab. Your file is opened, changed and saved right where it already is. That is the whole trick.</p>
+    <p id="promise">Most PDF sites upload your file to someone else's computer. <span translate="no">Zehnix-PDF</span> is a small program that runs inside your browser tab. Your file is opened, changed and saved right where it already is. That is the whole trick.</p>
   </section>
 
   <section class="ledger wrap" aria-labelledby="l-h">
-    <h2 id="l-h">What Zehnix-PDF never does</h2>
+    <h2 id="l-h">What <span translate="no">Zehnix-PDF</span> never does</h2>
     <ul class="rows">
       <li><span class="no"><s><i class="x"></i>Uploads your file</s></span><span class="yes">Everything runs on your device.</span></li>
       <li><span class="no"><s><i class="x"></i>Asks you to sign up</s></span><span class="yes">Open a tool and start.</span></li>
@@ -62,39 +64,61 @@ import { more } from "../data/tools";
   <section id="tools" class="wrap tools" aria-labelledby="t-h">
     <div class="tools-top">
       <h2 id="t-h">Pick a tool</h2>
-      <div class="tsearch"><input id="t-q" type="search" placeholder="Find a tool (e.g. studio, ocr, annotate, protect...)" aria-label="Search tools" autocomplete="off" /></div>
+      <div class="tsearch">
+        <input id="t-q" type="search" placeholder="Find a tool (e.g. studio, ocr, password…)" aria-label="Search tools" autocomplete="off" />
+        <button id="t-clr" class="tclr" type="button" aria-label="Clear search" hidden>✕</button>
+      </div>
+    </div>
+    <div class="tfilters" role="group" aria-label="Filter tools by category">
+      <button class="tf" type="button" data-cat="all" aria-pressed="true">All</button>
+      <button class="tf" type="button" data-cat="edit" aria-pressed="false">Edit &amp; Sign</button>
+      <button class="tf" type="button" data-cat="organize" aria-pressed="false">Organize</button>
+      <button class="tf" type="button" data-cat="convert" aria-pressed="false">Convert &amp; Size</button>
+      <button class="tf" type="button" data-cat="security" aria-pressed="false">Security</button>
     </div>
     <p id="t-empty" class="mut" hidden>No matching tool. Try studio, ocr, annotate, protect, split, or sign.</p>
+
+    <a class="card studio-feat" href={studioCard[0]} data-cat={moreMeta[studioCard[0]].cat} data-tags={moreMeta[studioCard[0]].tags}>
+      <div class="studio-feat-top">
+        <svg class="ic" aria-hidden="true"><use href={"#" + studioCard[2]} /></svg>
+        <span class="badge">Flagship workspace</span>
+      </div>
+      <div>
+        <h3>{studioCard[1]}</h3>
+        <p>{studioCard[3]}</p>
+      </div>
+    </a>
+
     <div class="bento-w"><div class="bento">
-      <a class="card big" href="/split">
+      <a class="card big" href="/split" data-cat={coreMeta["/split"].cat} data-tags={coreMeta["/split"].tags}>
         <svg class="ic" aria-hidden="true"><use href="#i-split" /></svg>
         <h3>Split</h3><p>Extract pages, delete pages, cut by ranges or every N pages. Pick pages by tapping thumbnails.</p>
         <span class="mini" aria-hidden="true"><i></i><i class="cut"></i><i></i></span>
       </a>
-      <a class="card" href="/merge">
+      <a class="card" href="/merge" data-cat={coreMeta["/merge"].cat} data-tags={coreMeta["/merge"].tags}>
         <svg class="ic" aria-hidden="true"><use href="#i-merge" /></svg>
         <h3>Merge</h3><p>Combine PDFs into one, in your order.</p>
         <span class="mini mini-stack" aria-hidden="true"><i></i><i></i></span>
       </a>
-      <a class="card" href="/compress">
+      <a class="card" href="/compress" data-cat={coreMeta["/compress"].cat} data-tags={coreMeta["/compress"].tags}>
         <svg class="ic" aria-hidden="true"><use href="#i-compress" /></svg>
         <h3>Compress</h3><p>Light, smart or aggressive. Or aim for a target size.</p>
         <span class="mini mini-bar" aria-hidden="true"><i class="full"></i><i class="small"></i></span>
       </a>
-      <a class="card wide" href="/images-to-pdf">
+      <a class="card wide" href="/images-to-pdf" data-cat={coreMeta["/images-to-pdf"].cat} data-tags={coreMeta["/images-to-pdf"].tags}>
         <svg class="ic" aria-hidden="true"><use href="#i-image" /></svg>
         <h3>Images to PDF</h3><p>Turn photos and screenshots into one PDF.</p>
         <span class="mini mini-imgs" aria-hidden="true"><i></i><i></i><i></i></span>
       </a>
     </div></div>
     <h3 class="moreh">More tools</h3>
-    <div class="more">{more.map(([href, label, icon, desc]) => <a class="card" href={href}><svg class="ic" aria-hidden="true"><use href={"#" + icon} /></svg><h3>{label}</h3><p>{desc}</p></a>)}</div>
+    <div class="more">{restMore.map(([href, label, icon, desc]) => <a class="card" href={href} data-cat={moreMeta[href]?.cat || "edit"} data-tags={moreMeta[href]?.tags || ""}><svg class="ic" aria-hidden="true"><use href={"#" + icon} /></svg><h3>{label}</h3><p>{desc}</p></a>)}</div>
   </section>
 
   <section class="faq wrap" aria-labelledby="f-h">
     <h2 id="f-h">Questions</h2>
     <details><summary>Is it really private?</summary><p>Yes. The tools run in your browser. Your file is read from your device, processed in memory and saved back. It is never sent to a server. You can confirm in your browser's Network tab.</p></details>
-    <details><summary>Does it work offline?</summary><p>After you open the site once online, yes. Zehnix-PDF saves what it needs on your device, and updates itself when you are online.</p></details>
+    <details><summary>Does it work offline?</summary><p>After you open the site once online, yes. <span translate="no">Zehnix-PDF</span> saves what it needs on your device, and updates itself when you are online.</p></details>
     <details><summary>How big a file can I use?</summary><p>On a computer: Split 150 MB, Merge 300 MB in total, Compress and the other tools 100 MB. Phones are limited to 60 MB so the browser does not run out of memory.</p></details>
     <details><summary>Will compression damage my text?</summary><p>Light and Smart keep text sharp and selectable. Aggressive turns pages into pictures, so text can no longer be selected.</p></details>
   </section>
@@ -112,34 +136,38 @@ import { more } from "../data/tools";
       <span><strong>Open in PDF Studio</strong><small>Edit pages, sign, annotate, redact &amp; stamp in one workspace</small></span>
     </button>
     <div class="qa-grid">
-      <button class="qa-btn" data-dest="/annotate" type="button"><svg class="ic" aria-hidden="true"><use href="#i-annotate" /></svg>Annotate &amp; Fill</button>
-      <button class="qa-btn" data-dest="/compress" type="button"><svg class="ic" aria-hidden="true"><use href="#i-compress" /></svg>Compress</button>
       <button class="qa-btn" data-dest="/split" type="button"><svg class="ic" aria-hidden="true"><use href="#i-split" /></svg>Split</button>
+      <button class="qa-btn" data-dest="/merge" type="button"><svg class="ic" aria-hidden="true"><use href="#i-merge" /></svg>Merge</button>
+      <button class="qa-btn" data-dest="/compress" type="button"><svg class="ic" aria-hidden="true"><use href="#i-compress" /></svg>Compress</button>
+      <button class="qa-btn" data-dest="/annotate" type="button"><svg class="ic" aria-hidden="true"><use href="#i-annotate" /></svg>Annotate &amp; Fill</button>
       <button class="qa-btn" data-dest="/sign" type="button"><svg class="ic" aria-hidden="true"><use href="#i-sign" /></svg>Sign</button>
       <button class="qa-btn" data-dest="/ocr" type="button"><svg class="ic" aria-hidden="true"><use href="#i-ocr" /></svg>Offline OCR</button>
-      <button class="qa-btn" data-dest="/redact" type="button"><svg class="ic" aria-hidden="true"><use href="#i-redact" /></svg>Redact</button>
-      <button class="qa-btn" data-dest="/crop" type="button"><svg class="ic" aria-hidden="true"><use href="#i-crop" /></svg>Crop</button>
       <button class="qa-btn" data-dest="/organize" type="button"><svg class="ic" aria-hidden="true"><use href="#i-rotate" /></svg>Organize</button>
-      <button class="qa-btn" data-dest="/protect" type="button"><svg class="ic" aria-hidden="true"><use href="#i-protect" /></svg>Protect PDF</button>
+      <button class="qa-btn" data-dest="/crop" type="button"><svg class="ic" aria-hidden="true"><use href="#i-crop" /></svg>Crop</button>
+      <button class="qa-btn" data-dest="/redact" type="button"><svg class="ic" aria-hidden="true"><use href="#i-redact" /></svg>Redact</button>
       <button class="qa-btn" data-dest="/stamp" type="button"><svg class="ic" aria-hidden="true"><use href="#i-stamp" /></svg>Stamp</button>
+      <button class="qa-btn" data-dest="/protect" type="button"><svg class="ic" aria-hidden="true"><use href="#i-protect" /></svg>Protect PDF</button>
+      <button class="qa-btn" data-dest="/unlock" type="button"><svg class="ic" aria-hidden="true"><use href="#i-unlock" /></svg>Unlock PDF</button>
+      <button class="qa-btn" data-dest="/pdf-to-images" type="button"><svg class="ic" aria-hidden="true"><use href="#i-image" /></svg>PDF to images</button>
+      <button class="qa-btn" data-dest="/pdf-to-text" type="button"><svg class="ic" aria-hidden="true"><use href="#i-text" /></svg>PDF to text</button>
+      <button class="qa-btn" data-dest="/metadata" type="button"><svg class="ic" aria-hidden="true"><use href="#i-info" /></svg>Metadata</button>
     </div>
   </dialog>
   </main>
 
   <style>
     .prog{position:fixed;inset:0 0 auto 0;height:3px;background:var(--acc);transform:scaleX(0);transform-origin:left;z-index:100}
-    .hero{overflow-x:clip;height:122vh;height:122svh}.copy{min-width:0}
+    .hero{overflow-x:clip;height:135vh;height:135svh}.copy{min-width:0}
     .stick{position:sticky;top:0;height:calc(100svh - 3.5rem);display:grid;grid-template-rows:auto minmax(0,1fr);align-content:stretch;gap:1rem;padding-block:.75rem 1.25rem}
     h1{font:600 clamp(2.1rem,8.5vw,5.8rem)/.98 var(--serif);letter-spacing:-.035em}
     mark{display:inline;background-color:var(--acc);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:5px;padding:.02em .14em;color:var(--acc-ink)}
-    @keyframes swipe{0%{background-size:0% 100%;color:var(--tx)}45%{color:var(--tx)}100%{background-size:100% 100%;color:var(--acc-ink)}}
-    @keyframes rise{from{opacity:0;transform:translateY(16px)}}
     .sub{color:var(--mut);font-size:clamp(1rem,2.5vw,1.25rem);max-width:30rem;margin:.65rem 0 1rem}
     .ctas{display:flex;flex-wrap:wrap;gap:.65rem;margin:0}
     .btn.lg{min-height:46px;padding-inline:1.25rem}
     .art{min-height:14rem;height:100%;max-height:48svh;align-self:center;display:grid;place-items:center}.art svg{width:100%;height:100%;max-height:100%}
-    .pg{fill:var(--paper)}.sh{fill:rgb(0 0 0/.45)}.ink{fill:var(--paper-ink)}.fig{fill:#f3dada}
-    .ln{stroke:#d4bcbc;stroke-width:6;stroke-linecap:round;fill:none}.lx{stroke:#c7a5a5;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+    .pg{fill:var(--paper)}.sh{fill:rgb(0 0 0/.45)}.ink{fill:var(--paper-ink)}.fig{fill:var(--paper-fig)}
+    .ln{stroke:var(--paper-ln);stroke-width:6;stroke-linecap:round;fill:none}.lx{stroke:var(--paper-lx);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+    .chip-bg{fill:var(--acc)}.chip-ic{stroke:var(--acc-ink)}.chip-tx{fill:var(--acc-ink);font-family:var(--ui)}
     #seam{stroke:var(--acc-ic);stroke-width:3;transform:scaleY(0);transform-origin:280px 22px}#chip{opacity:0}
     #L,#R{transform:none}
     .cue{display:block;position:absolute;left:50%;bottom:.35rem;translate:-50% 0;color:var(--dim);font-size:.8125rem}
@@ -148,7 +176,7 @@ import { more } from "../data/tools";
       .stick{height:calc(100svh - 4.25rem);min-height:30rem;grid-template-rows:minmax(0,1fr);grid-template-columns:1.05fr .95fr;align-items:stretch;align-content:stretch;gap:2rem;padding-block:0 1rem}
       .copy{align-self:center}.sub{margin:1rem 0 1.5rem}.btn.lg{min-height:52px;padding-inline:1.5rem}.art{height:100%;max-height:none}
     }
-    @media (max-height:44rem){.cue{display:none}}
+    @media (max-height:36rem){.cue{display:none}}
     .motion-off .hero{height:auto}.motion-off .stick{position:static;height:auto;padding-block:1rem 2rem}
     .motion-off .art{height:clamp(15rem,50svh,28rem)}.motion-off .cue,.motion-off .prog{display:none}
     .motion-off #seam{transform:none}.motion-off #L{transform:translateX(-44px)}.motion-off #R{transform:translateX(44px)}.motion-off #chip{opacity:1}
@@ -164,12 +192,16 @@ import { more } from "../data/tools";
     .x{position:absolute;left:-.1em;right:-.1em;top:55%;height:3px;background:var(--acc-ic);transform-origin:left center}
     .yes{font-size:1.125rem}
     .test{margin:1.5rem 0 0;color:var(--mut);max-width:34rem}
-        .bento-w{container-type:inline-size}.bento{display:grid;gap:1rem}
+    .bento-w{container-type:inline-size}.bento{display:grid;gap:1rem}
     .card{display:flex;flex-direction:column;gap:.5rem;min-height:9rem;padding:1.25rem;border:1px solid var(--line);border-radius:var(--r2);background:var(--ink2);text-decoration:none;transition:transform 150ms var(--ease),border-color 150ms}
     .card .ic{width:1.75rem;height:1.75rem;color:var(--acc-ic)}
     .card h3{font:600 1.5rem var(--serif);letter-spacing:-.02em}.card p{margin:0;color:var(--mut)}
     @media (hover:hover) and (pointer:fine){.card:hover{border-color:var(--acc-ic);transform:translateY(-2px)}}
     .card:active{transform:scale(.99)}
+    .studio-feat{margin-bottom:1rem;border-color:var(--acc);background:linear-gradient(135deg,var(--ink3),var(--ink2));min-height:auto;padding:1.25rem 1.4rem;gap:.75rem}
+    .studio-feat-top{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+    .badge{font:700 .75rem/1 var(--ui);letter-spacing:.03em;text-transform:uppercase;padding:.35rem .65rem;border-radius:999px;background:var(--acc);color:var(--acc-ink)}
+    @media (min-width:44rem){.studio-feat{flex-direction:row;align-items:center;gap:1.25rem}.studio-feat-top{flex:none;flex-direction:column;align-items:flex-start;gap:.5rem}}
     .mini{display:flex;gap:6px;margin-top:auto;padding-top:.75rem;align-items:center}
     .mini i{width:2.25rem;height:3rem;border-radius:3px;background:var(--paper);border:1px solid var(--line)}
     .mini .cut{border-right:3px solid var(--acc-ic);margin-right:6px}
@@ -182,12 +214,17 @@ import { more } from "../data/tools";
       .card:nth-child(2){grid-column:5/7}.card:nth-child(3){grid-column:5/7}.wide{grid-column:1/7;min-height:7rem}
     }
     .moreh{font:600 1.25rem var(--serif);margin:2rem 0 0}.more{display:grid;gap:.75rem;margin-top:1rem}@media (min-width:36rem){.more{grid-template-columns:repeat(2,1fr)}}@media (min-width:56rem){.more{grid-template-columns:repeat(3,1fr)}}.more .card{min-height:7rem}
-    .tools-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.5rem}
+    .tools-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
     .tools-top h2{margin:0}
-    .tsearch{flex:1 1 16rem;max-width:22rem}
-    .tsearch input{width:100%;min-height:46px;padding:0 1rem;border-radius:999px;border:1px solid var(--line2);background:var(--ink2);color:var(--tx);font:400 1rem var(--ui)}
+    .tsearch{position:relative;flex:1 1 16rem;max-width:22rem;display:flex;align-items:center}
+    .tsearch input{width:100%;min-height:46px;padding:0 2.75rem 0 1rem;border-radius:999px;border:1px solid var(--line2);background:var(--ink2);color:var(--tx);font:400 1rem var(--ui)}
     .tsearch input:focus{border-color:var(--acc-ic)}
-    .soon{color:var(--dim);margin:1.25rem 0 0}
+    .tclr{position:absolute;right:.25rem;min-width:40px;min-height:40px;border:0;border-radius:50%;background:transparent;color:var(--mut);font:700 .9rem var(--ui);cursor:pointer;display:grid;place-items:center}
+    @media (hover:hover) and (pointer:fine){.tclr:hover{color:var(--tx)}}
+    .tfilters{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1.25rem}
+    .tf{min-height:44px;padding:0 .95rem;border-radius:999px;border:1px solid var(--line);background:var(--ink2);color:var(--mut);font:600 .875rem var(--ui);cursor:pointer;touch-action:manipulation;transition:border-color 150ms,color 150ms,background-color 150ms}
+    .tf[aria-pressed="true"]{background:var(--tx);color:var(--ink);border-color:var(--tx)}
+    @media (hover:hover) and (pointer:fine){.tf:not([aria-pressed="true"]):hover{color:var(--tx);border-color:var(--line2)}}
     .faq{padding-top:clamp(4rem,10vw,7rem)}.faq>*{max-width:48rem}.faq h2{margin-bottom:1rem}
     details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
     summary{display:flex;justify-content:space-between;align-items:center;gap:1rem;min-height:56px;cursor:pointer;font-weight:600;list-style:none}
@@ -196,7 +233,7 @@ import { more } from "../data/tools";
 
     .drop-hint{margin:.6rem 0 0;font-size:.875rem;color:var(--dim)}
     .hero.over{outline:2px dashed var(--acc-ic);outline-offset:-8px;background:rgb(220 38 38/.04)}
-    .qa-dlg{border:1px solid var(--acc);border-radius:var(--r2);background:var(--ink2);color:var(--tx);padding:1.25rem;width:min(94vw,34rem);max-width:none;margin:auto}
+    .qa-dlg{border:1px solid var(--acc);border-radius:var(--r2);background:var(--ink2);color:var(--tx);padding:1.25rem;width:min(94vw,34rem);max-width:none;max-height:90dvh;overflow-y:auto;margin:auto}
     .qa-dlg::backdrop{background:rgb(0 0 0/.72);backdrop-filter:blur(4px)}
     .qa-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem;margin-bottom:1rem}
     .qa-head h2{font:600 1.35rem/1.15 var(--serif);margin:0}
@@ -205,6 +242,7 @@ import { more } from "../data/tools";
     .qa-hero .ic{width:1.6rem;height:1.6rem;flex:none}
     .qa-hero strong{display:block;font-size:1.05rem}.qa-hero small{display:block;opacity:.9;font-size:.85rem}
     .qa-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+    @media (min-width:36rem){.qa-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     .qa-btn{display:flex;align-items:center;gap:.55rem;min-height:46px;padding:.5rem .75rem;border-radius:var(--r1);border:1px solid var(--line2);background:var(--ink3);color:var(--tx);font:600 .9rem var(--ui);cursor:pointer;text-align:left}
     .qa-btn .ic{width:1.15rem;height:1.15rem;color:var(--acc-ic);flex:none}
     @media (hover:hover) and (pointer:fine){.qa-btn:hover{border-color:var(--acc-ic)}}
@@ -218,24 +256,57 @@ import { more } from "../data/tools";
   </script>
   <script>
     const tq = document.getElementById("t-q") as HTMLInputElement | null;
-    if (tq) {
-      const cards = [...document.querySelectorAll<HTMLAnchorElement>("#tools .card")];
-      const bentoW = document.querySelector<HTMLElement>(".bento-w");
-      const moreH = document.querySelector<HTMLElement>(".moreh");
-      const empty = document.getElementById("t-empty")!;
-      tq.addEventListener("input", () => {
-        const q = tq.value.trim().toLowerCase();
-        let shown = 0;
-        cards.forEach((c) => {
-          const hit = !q || (c.textContent || "").toLowerCase().includes(q) || (c.getAttribute("href") || "").toLowerCase().includes(q);
-          c.hidden = !hit;
-          if (hit) shown++;
-        });
-        if (bentoW) bentoW.hidden = ![...bentoW.querySelectorAll<HTMLElement>(".card")].some((c) => !c.hidden);
-        if (moreH) moreH.hidden = !document.querySelector<HTMLElement>(".more .card:not([hidden])");
-        empty.hidden = shown > 0;
+    const tclr = document.getElementById("t-clr") as HTMLButtonElement | null;
+    const filterBtns = [...document.querySelectorAll<HTMLButtonElement>(".tfilters .tf")];
+    const cards = [...document.querySelectorAll<HTMLAnchorElement>("#tools .card")];
+    const bentoW = document.querySelector<HTMLElement>(".bento-w");
+    const moreH = document.querySelector<HTMLElement>(".moreh");
+    const empty = document.getElementById("t-empty")!;
+    let activeCat = "all";
+
+    function applyFilter() {
+      const q = (tq?.value || "").trim().toLowerCase();
+      if (tclr) tclr.hidden = !q;
+      let shown = 0;
+      cards.forEach((c) => {
+        const catOk = activeCat === "all" || c.dataset.cat === activeCat;
+        const hay = ((c.textContent || "") + " " + (c.getAttribute("href") || "") + " " + (c.dataset.tags || "")).toLowerCase();
+        const hit = catOk && (!q || hay.includes(q));
+        c.hidden = !hit;
+        if (hit) shown++;
       });
+      if (bentoW) bentoW.hidden = ![...bentoW.querySelectorAll<HTMLElement>(".card")].some((c) => !c.hidden);
+      if (moreH) moreH.hidden = !document.querySelector<HTMLElement>(".more .card:not([hidden])");
+      empty.hidden = shown > 0;
     }
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeCat = btn.dataset.cat || "all";
+        filterBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        applyFilter();
+      });
+    });
+
+    tq?.addEventListener("input", applyFilter);
+    tclr?.addEventListener("click", () => {
+      if (!tq) return;
+      tq.value = "";
+      applyFilter();
+      tq.focus();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const tag = (document.activeElement?.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select" || document.querySelector("dialog[open]")) return;
+        e.preventDefault();
+        tq?.focus();
+      } else if (e.key === "Escape" && document.activeElement === tq && tq && tq.value) {
+        tq.value = "";
+        applyFilter();
+      }
+    });
   </script>
 
   <script>
