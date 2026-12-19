@@ -18,14 +18,27 @@ document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
     history.replaceState(null, "", h);
   }));
 
-// Crisp desktop pointer-tracking spotlight glow on tool cards (zero cost on mobile touch).
+// Crisp desktop pointer-tracking spotlight glow (cached rect + rAF throttled — zero layout thrash).
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
   document.querySelectorAll<HTMLElement>("#tools .card").forEach((card) => {
+    let rect: DOMRect | null = null;
+    let raf = 0;
+    let px = 50;
+    let py = 50;
+    card.addEventListener("pointerenter", () => { rect = card.getBoundingClientRect(); }, { passive: true });
     card.addEventListener("pointermove", (e) => {
-      const r = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
-      card.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
+      if (!rect) rect = card.getBoundingClientRect();
+      px = ((e.clientX - rect.left) / rect.width) * 100;
+      py = ((e.clientY - rect.top) / rect.height) * 100;
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          card.style.setProperty("--mx", `${px.toFixed(1)}%`);
+          card.style.setProperty("--my", `${py.toFixed(1)}%`);
+        });
+      }
     }, { passive: true });
+    card.addEventListener("pointerleave", () => { rect = null; });
   });
 }
 
@@ -106,77 +119,137 @@ window.addEventListener("zx-filter", (e: any) => {
   ScrollTrigger.refresh();
 });
 
-// Lazy-load seamless MotionSites background videos (skipped automatically on motion-off / lite / reduced-motion).
+// Single shared rAF fade-loop manager + IntersectionObserver auto pause/play off-screen.
 if (!document.documentElement.classList.contains("motion-off")) {
   const vids = [...document.querySelectorAll<HTMLVideoElement>("video[data-bg-src]")];
+  const active = new Set<HTMLVideoElement>();
+  let rafId = 0;
+  const FADE = 0.85;
+
+  const getBaseOp = (v: HTMLVideoElement) => {
+    const th = document.documentElement.getAttribute("data-theme");
+    const isLight = th === "light" || (!th && matchMedia("(prefers-color-scheme: light)").matches);
+    if (v.classList.contains("hero-vid-bg")) return isLight ? 0.22 : 0.36;
+    return isLight ? 0.16 : 0.24;
+  };
+
+  const stepAll = () => {
+    rafId = 0;
+    if (document.hidden) return;
+    let keep = false;
+    active.forEach((v) => {
+      if (v.paused || !v.duration || !isFinite(v.duration)) {
+        if (v.dataset.inView === "1") keep = true;
+        return;
+      }
+      keep = true;
+      const t = v.currentTime;
+      const rem = v.duration - t;
+      let k = 1;
+      if (t < FADE) k = t / FADE;
+      else if (rem < FADE) k = Math.max(0, rem / FADE);
+      v.style.setProperty("--v-fade", (getBaseOp(v) * k).toFixed(3));
+      if (rem <= 0.12 && !v.seeking) {
+        v.style.setProperty("--v-fade", "0");
+        v.currentTime = 0.02;
+      }
+    });
+    if (keep) rafId = requestAnimationFrame(stepAll);
+  };
+
+  const wake = () => {
+    if (!rafId && active.size > 0 && !document.hidden) {
+      rafId = requestAnimationFrame(stepAll);
+    }
+  };
+
   const arm = (v: HTMLVideoElement) => {
     if (v.dataset.armed) return;
     v.dataset.armed = "1";
     const src = v.dataset.bgSrc;
     if (!src) return;
-    v.src = src;
-    const getBaseOp = () => {
-      const th = document.documentElement.getAttribute("data-theme");
-      const isLight = th === "light" || (!th && matchMedia("(prefers-color-scheme: light)").matches);
-      if (v.classList.contains("hero-vid-bg")) return isLight ? 0.22 : 0.36;
-      return isLight ? 0.16 : 0.24;
-    };
-    const FADE = 0.85;
     v.loop = false;
-    const runFade = () => {
-      if (!v.paused && v.duration && isFinite(v.duration)) {
-        const t = v.currentTime;
-        const rem = v.duration - t;
-        let k = 1;
-        if (t < FADE) k = t / FADE;
-        else if (rem < FADE) k = Math.max(0, rem / FADE);
-        v.style.setProperty("--v-fade", (getBaseOp() * k).toFixed(3));
-        if (rem <= 0.14) {
-          v.style.setProperty("--v-fade", "0");
-          v.currentTime = 0.02;
-          v.play().catch(() => {});
-        }
-      }
-      requestAnimationFrame(runFade);
-    };
+    v.src = src;
     v.addEventListener("ended", () => {
+      if (v.seeking) return;
       v.style.setProperty("--v-fade", "0");
       v.currentTime = 0.02;
       v.play().catch(() => {});
+      wake();
     });
     v.addEventListener("canplay", () => {
       v.classList.add("is-playing");
-      v.play().catch(() => {});
-      requestAnimationFrame(runFade);
+      if (v.dataset.inView === "1" && !document.hidden) {
+        v.play().catch(() => {});
+        active.add(v);
+        wake();
+      }
     }, { once: true });
     v.load();
   };
+
   if ("IntersectionObserver" in window) {
     const io = new IntersectionObserver((entries) => {
       entries.forEach((en) => {
+        const v = en.target as HTMLVideoElement;
         if (en.isIntersecting) {
-          arm(en.target as HTMLVideoElement);
-          io.unobserve(en.target);
+          v.dataset.inView = "1";
+          arm(v);
+          if (v.readyState >= 2 && !document.hidden) {
+            v.play().catch(() => {});
+            active.add(v);
+            wake();
+          }
+        } else {
+          v.dataset.inView = "0";
+          active.delete(v);
+          if (!v.paused) v.pause();
         }
       });
-    }, { rootMargin: "250px" });
+    }, { rootMargin: "120px" });
     vids.forEach((v) => io.observe(v));
   } else {
-    vids.forEach(arm);
+    vids.forEach((v) => { v.dataset.inView = "1"; arm(v); });
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      active.forEach((v) => { if (!v.paused) v.pause(); });
+    } else {
+      active.forEach((v) => {
+        if (v.dataset.inView === "1" && v.readyState >= 2) v.play().catch(() => {});
+      });
+      wake();
+    }
+  });
 }
 
-// Smooth desktop 3D perspective tilt on hero split-page stage & PDF Studio preview
+// Smooth desktop 3D perspective tilt (cached rect + rAF throttled, eases back smoothly on leave).
 if (matchMedia("(hover: hover) and (pointer: fine)").matches && !document.documentElement.classList.contains("motion-off")) {
   const bindTilt = (el: HTMLElement | null, host: HTMLElement | null, maxDeg: number) => {
     if (!el || !host) return;
+    let rect: DOMRect | null = null;
+    let raf = 0;
+    let px = 0;
+    let py = 0;
+    host.addEventListener("pointerenter", () => {
+      rect = host.getBoundingClientRect();
+      el.style.transition = "none";
+    }, { passive: true });
     host.addEventListener("pointermove", (e) => {
-      const r = host.getBoundingClientRect();
-      const px = (e.clientX - r.left) / r.width - 0.5;
-      const py = (e.clientY - r.top) / r.height - 0.5;
-      el.style.transform = `rotateY(${(px * maxDeg).toFixed(2)}deg) rotateX(${(-py * maxDeg).toFixed(2)}deg)`;
+      if (!rect) rect = host.getBoundingClientRect();
+      px = (e.clientX - rect.left) / rect.width - 0.5;
+      py = (e.clientY - rect.top) / rect.height - 0.5;
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          el.style.transform = `rotateY(${(px * maxDeg).toFixed(2)}deg) rotateX(${(-py * maxDeg).toFixed(2)}deg)`;
+        });
+      }
     }, { passive: true });
     host.addEventListener("pointerleave", () => {
+      rect = null;
+      el.style.transition = "transform 360ms cubic-bezier(.22,1,.36,1)";
       el.style.transform = "";
     });
   };
