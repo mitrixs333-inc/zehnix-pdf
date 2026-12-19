@@ -18,6 +18,17 @@ document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
     history.replaceState(null, "", h);
   }));
 
+// Crisp desktop pointer-tracking spotlight glow on tool cards (zero cost on mobile touch).
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  document.querySelectorAll<HTMLElement>("#tools .card").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
+      card.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
+    }, { passive: true });
+  });
+}
+
 const mm = gsap.matchMedia();
 mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, (ctx) => {
   const { reduce } = ctx.conditions!;
@@ -26,15 +37,27 @@ mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, 
     return () => document.documentElement.classList.remove("motion-off");
   }
 
-  // Same scrubbed narrative on ALL devices (mobile & desktop): cut line draws, page splits, chip appears.
+  // Soft immediate entrance on the hero copy (never leaves text invisible).
+  gsap.from(".hero .eyebrow, .hero h1, .hero .sub, .hero .ctas, .hero .trust", {
+    y: 16,
+    opacity: 0,
+    duration: 0.72,
+    stagger: 0.06,
+    ease: "power3.out",
+    clearProps: "transform,opacity",
+  });
+
+  // Same scrubbed split narrative on ALL devices via pure CSS position:sticky (zero pin snap!).
   gsap.timeline({
     defaults: { ease: "none" },
-    scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom bottom", scrub: 0.6, invalidateOnRefresh: true },
+    scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom bottom", scrub: 0.55, invalidateOnRefresh: true },
   })
+    .fromTo("#seam-glow", { scaleY: 0, svgOrigin: "280 18" }, { scaleY: 1, svgOrigin: "280 18", duration: 0.3 }, 0)
     .fromTo("#seam", { scaleY: 0, svgOrigin: "280 22" }, { scaleY: 1, svgOrigin: "280 22", duration: 0.3 }, 0)
+    .fromTo(".art-glow", { scale: 0.92, opacity: 0.7 }, { scale: 1.16, opacity: 1, duration: 0.8 }, 0)
     .fromTo("#L", { x: 0, rotation: 0, svgOrigin: "100 490" }, { x: -64, rotation: -5, svgOrigin: "100 490", duration: 0.45 }, 0.3)
     .fromTo("#R", { x: 0, rotation: 0, svgOrigin: "460 490" }, { x: 64, rotation: 5, svgOrigin: "460 490", duration: 0.45 }, 0.3)
-    .fromTo("#chip", { opacity: 0, scale: 0.7, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.2 }, 0.62)
+    .fromTo("#chip", { opacity: 0, scale: 0.72, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.2 }, 0.62)
     .to(".cue", { opacity: 0, duration: 0.1 }, 0);
 
   gsap.to(".prog", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } });
@@ -52,20 +75,20 @@ mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, 
       s.textContent = w + (i < words.length - 1 ? " " : "");
       p.append(s);
     });
-    gsap.fromTo(p.children, { opacity: 0.5 }, { opacity: 1, stagger: 0.1, ease: "none", scrollTrigger: { trigger: p, start: "top 80%", end: "bottom 45%", scrub: true } });
+    gsap.fromTo(p.children, { opacity: 0.38 }, { opacity: 1, stagger: 0.08, ease: "none", scrollTrigger: { trigger: p, start: "top 82%", end: "bottom 45%", scrub: true } });
   }
 
-  // Ledger: each "never" gets struck through once.
+  // Ledger: each "never" gets struck through cleanly once scrolled into view.
   gsap.utils.toArray<HTMLElement>(".rows li").forEach((li) =>
     gsap.fromTo(li.querySelector(".x"), { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power3.out", scrollTrigger: { trigger: li, start: "top 85%", toggleActions: "play none none reverse" } }));
 
   // Tool cards: staggered entrance on scroll down, reverse smoothly when scrolling back up.
-  gsap.set(".card", { opacity: 0, y: 40 });
+  gsap.set(".card", { opacity: 0, y: 36 });
   ScrollTrigger.batch(".card", {
     start: "top 92%",
-    onEnter: (b) => gsap.to(b, { opacity: 1, y: 0, stagger: 0.12, duration: 0.85, ease: "power3.out", overwrite: true }),
-    onEnterBack: (b) => gsap.to(b, { opacity: 1, y: 0, stagger: 0.08, duration: 0.65, ease: "power3.out", overwrite: true }),
-    onLeaveBack: (b) => gsap.to(b, { opacity: 0, y: 40, stagger: 0.08, duration: 0.5, ease: "power2.in", overwrite: true }),
+    onEnter: (b) => gsap.to(b, { opacity: 1, y: 0, stagger: 0.09, duration: 0.78, ease: "power3.out", overwrite: true }),
+    onEnterBack: (b) => gsap.to(b, { opacity: 1, y: 0, stagger: 0.06, duration: 0.6, ease: "power3.out", overwrite: true }),
+    onLeaveBack: (b) => gsap.to(b, { opacity: 0, y: 36, stagger: 0.06, duration: 0.45, ease: "power2.in", overwrite: true }),
   });
 });
 
