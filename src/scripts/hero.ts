@@ -47,18 +47,20 @@ mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, 
     clearProps: "transform,opacity",
   });
 
-  // Same scrubbed split narrative on ALL devices via pure CSS position:sticky (zero pin snap!).
-  gsap.timeline({
-    defaults: { ease: "none" },
-    scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom bottom", scrub: 0.55, invalidateOnRefresh: true },
-  })
-    .fromTo("#seam-glow", { scaleY: 0, svgOrigin: "280 18" }, { scaleY: 1, svgOrigin: "280 18", duration: 0.3 }, 0)
-    .fromTo("#seam", { scaleY: 0, svgOrigin: "280 22" }, { scaleY: 1, svgOrigin: "280 22", duration: 0.3 }, 0)
-    .fromTo(".art-glow", { scale: 0.92, opacity: 0.7 }, { scale: 1.16, opacity: 1, duration: 0.8 }, 0)
-    .fromTo("#L", { x: 0, rotation: 0, svgOrigin: "100 490" }, { x: -64, rotation: -5, svgOrigin: "100 490", duration: 0.45 }, 0.3)
-    .fromTo("#R", { x: 0, rotation: 0, svgOrigin: "460 490" }, { x: 64, rotation: 5, svgOrigin: "460 490", duration: 0.45 }, 0.3)
-    .fromTo("#chip", { opacity: 0, scale: 0.72, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.2 }, 0.62)
-    .to(".cue", { opacity: 0, duration: 0.1 }, 0);
+  // Desktop scrubbed sticky split narrative; mobile stays cleanly framed in-flow (zero overlap!).
+  if (matchMedia("(min-width: 56rem)").matches) {
+    gsap.timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom bottom", scrub: 0.55, invalidateOnRefresh: true },
+    })
+      .fromTo("#seam-glow", { scaleY: 0, svgOrigin: "280 18" }, { scaleY: 1, svgOrigin: "280 18", duration: 0.3 }, 0)
+      .fromTo("#seam", { scaleY: 0, svgOrigin: "280 22" }, { scaleY: 1, svgOrigin: "280 22", duration: 0.3 }, 0)
+      .fromTo(".art-glow", { scale: 0.92, opacity: 0.7 }, { scale: 1.16, opacity: 1, duration: 0.8 }, 0)
+      .fromTo("#L", { x: 0, rotation: 0, svgOrigin: "100 490" }, { x: -64, rotation: -5, svgOrigin: "100 490", duration: 0.45 }, 0.3)
+      .fromTo("#R", { x: 0, rotation: 0, svgOrigin: "460 490" }, { x: 64, rotation: 5, svgOrigin: "460 490", duration: 0.45 }, 0.3)
+      .fromTo("#chip", { opacity: 0, scale: 0.72, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.2 }, 0.62)
+      .to(".cue", { opacity: 0, duration: 0.1 }, 0);
+  }
 
   gsap.to(".prog", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } });
 
@@ -115,9 +117,34 @@ if (!document.documentElement.classList.contains("motion-off")) {
     const src = v.dataset.bgSrc;
     if (!src) return;
     v.src = src;
+    const baseOp = v.classList.contains("hero-vid-bg") ? 0.36 : 0.24;
+    const FADE = 0.85;
+    v.loop = false;
+    const runFade = () => {
+      if (!v.paused && v.duration && isFinite(v.duration)) {
+        const t = v.currentTime;
+        const rem = v.duration - t;
+        let k = 1;
+        if (t < FADE) k = t / FADE;
+        else if (rem < FADE) k = Math.max(0, rem / FADE);
+        v.style.setProperty("--v-fade", (baseOp * k).toFixed(3));
+        if (rem <= 0.14) {
+          v.style.setProperty("--v-fade", "0");
+          v.currentTime = 0.02;
+          v.play().catch(() => {});
+        }
+      }
+      requestAnimationFrame(runFade);
+    };
+    v.addEventListener("ended", () => {
+      v.style.setProperty("--v-fade", "0");
+      v.currentTime = 0.02;
+      v.play().catch(() => {});
+    });
     v.addEventListener("canplay", () => {
       v.classList.add("is-playing");
       v.play().catch(() => {});
+      requestAnimationFrame(runFade);
     }, { once: true });
     v.load();
   };
