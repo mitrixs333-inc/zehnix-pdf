@@ -105,3 +105,51 @@ window.addEventListener("zx-filter", (e: any) => {
   });
   ScrollTrigger.refresh();
 });
+
+// Lazy-load seamless MotionSites background videos (skipped automatically on motion-off / lite / reduced-motion).
+if (!document.documentElement.classList.contains("motion-off")) {
+  const vids = [...document.querySelectorAll<HTMLVideoElement>("video[data-bg-src]")];
+  const arm = (v: HTMLVideoElement) => {
+    if (v.dataset.armed) return;
+    v.dataset.armed = "1";
+    const src = v.dataset.bgSrc;
+    if (!src) return;
+    v.src = src;
+    v.addEventListener("canplay", () => {
+      v.classList.add("is-playing");
+      v.play().catch(() => {});
+    }, { once: true });
+    v.load();
+  };
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) {
+          arm(en.target as HTMLVideoElement);
+          io.unobserve(en.target);
+        }
+      });
+    }, { rootMargin: "250px" });
+    vids.forEach((v) => io.observe(v));
+  } else {
+    vids.forEach(arm);
+  }
+}
+
+// Smooth desktop 3D perspective tilt on hero split-page stage & PDF Studio preview
+if (matchMedia("(hover: hover) and (pointer: fine)").matches && !document.documentElement.classList.contains("motion-off")) {
+  const bindTilt = (el: HTMLElement | null, host: HTMLElement | null, maxDeg: number) => {
+    if (!el || !host) return;
+    host.addEventListener("pointermove", (e) => {
+      const r = host.getBoundingClientRect();
+      const px = (e.clientX - r.left) / r.width - 0.5;
+      const py = (e.clientY - r.top) / r.height - 0.5;
+      el.style.transform = `rotateY(${(px * maxDeg).toFixed(2)}deg) rotateX(${(-py * maxDeg).toFixed(2)}deg)`;
+    }, { passive: true });
+    host.addEventListener("pointerleave", () => {
+      el.style.transform = "";
+    });
+  };
+  bindTilt(document.querySelector<HTMLElement>(".art-stage"), document.getElementById("hero"), 9);
+  bindTilt(document.querySelector<HTMLElement>(".studio-mock"), document.querySelector<HTMLElement>(".studio-feat"), 10);
+}
