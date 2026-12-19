@@ -60,18 +60,17 @@ mm.add({ all: "(min-width: 0px)", reduce: "(prefers-reduced-motion: reduce)" }, 
     clearProps: "transform,opacity",
   });
 
-  // Scrubbed sticky split narrative on ALL devices (mobile & desktop) inside tightly managed 100svh sticky container.
+  // Liquid-smooth scrubbed sticky split narrative on ALL devices (mobile & desktop).
   gsap.timeline({
-    defaults: { ease: "none" },
-    scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom bottom", scrub: 0.55, invalidateOnRefresh: true },
+    scrollTrigger: { trigger: "#hero", start: "top top", end: "bottom bottom", scrub: 0.9, invalidateOnRefresh: true },
   })
-    .fromTo("#seam-glow", { scaleY: 0, svgOrigin: "280 18" }, { scaleY: 1, svgOrigin: "280 18", duration: 0.3 }, 0)
-    .fromTo("#seam", { scaleY: 0, svgOrigin: "280 22" }, { scaleY: 1, svgOrigin: "280 22", duration: 0.3 }, 0)
-    .fromTo(".art-glow", { scale: 0.92, opacity: 0.7 }, { scale: 1.16, opacity: 1, duration: 0.8 }, 0)
-    .fromTo("#L", { x: 0, rotation: 0, svgOrigin: "100 490" }, { x: -64, rotation: -5, svgOrigin: "100 490", duration: 0.45 }, 0.3)
-    .fromTo("#R", { x: 0, rotation: 0, svgOrigin: "460 490" }, { x: 64, rotation: 5, svgOrigin: "460 490", duration: 0.45 }, 0.3)
-    .fromTo("#chip", { opacity: 0, scale: 0.72, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.2 }, 0.62)
-    .to(".cue", { opacity: 0, duration: 0.1 }, 0);
+    .fromTo("#seam-glow", { scaleY: 0, opacity: 0, svgOrigin: "280 18" }, { scaleY: 1, opacity: 0.18, svgOrigin: "280 18", duration: 0.42, ease: "power2.out" }, 0)
+    .fromTo("#seam", { scaleY: 0, svgOrigin: "280 22" }, { scaleY: 1, svgOrigin: "280 22", duration: 0.42, ease: "power2.out" }, 0)
+    .fromTo(".art-glow", { scale: 0.92, opacity: 0.7 }, { scale: 1.14, opacity: 1, duration: 0.85, ease: "sine.inOut" }, 0)
+    .fromTo("#L", { x: 0, rotation: 0, svgOrigin: "100 490" }, { x: -60, rotation: -4.5, svgOrigin: "100 490", duration: 0.52, ease: "power2.inOut" }, 0.3)
+    .fromTo("#R", { x: 0, rotation: 0, svgOrigin: "460 490" }, { x: 60, rotation: 4.5, svgOrigin: "460 490", duration: 0.52, ease: "power2.inOut" }, 0.3)
+    .fromTo("#chip", { opacity: 0, scale: 0.8, svgOrigin: "280 259" }, { opacity: 1, scale: 1, svgOrigin: "280 259", duration: 0.24, ease: "power2.out" }, 0.62)
+    .to(".cue", { opacity: 0, duration: 0.14, ease: "power1.out" }, 0);
 
   gsap.to(".prog", { scaleX: 1, ease: "none", scrollTrigger: { start: 0, end: "max", scrub: true } });
 

@@ -39,32 +39,56 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
   });
 }
 
-// Install prompt: only show on non-tool pages so it never covers sticky tool action buttons.
+// Install prompt: show shortly after opening on non-tool pages; never show if already installed;
+// tapping "Not now" hides it until the next day (24 hours).
 const KEY = "zehnix-pdf-install-dismissed";
-const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone === true;
-if (standalone) navigator.storage?.persist?.();
-const dismissed = () => { try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 7 * 864e5; } catch { return false; } };
+const INSTALLED_KEY = "zehnix-pdf-installed";
+const standalone =
+  matchMedia("(display-mode: standalone)").matches ||
+  matchMedia("(display-mode: window-controls-overlay)").matches ||
+  (navigator as any).standalone === true;
+if (standalone) {
+  navigator.storage?.persist?.();
+  try { localStorage.setItem(INSTALLED_KEY, "1"); } catch {}
+}
+const isInstalled = () => {
+  if (standalone) return true;
+  try { return localStorage.getItem(INSTALLED_KEY) === "1"; } catch { return false; }
+};
+const dismissed = () => {
+  try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 864e5; } catch { return false; }
+};
 const btn = $("install") as HTMLButtonElement | null, bar = $("ibar"), yes = $("ibar-yes") as HTMLButtonElement, no = $("ibar-no") as HTMLButtonElement;
 let ev: any = null;
 
 function showBar(msg: string, canInstall: boolean) {
-  if (!bar || standalone || dismissed() || $("drop") || $("tool")) return;
+  if (!bar || isInstalled() || dismissed() || $("drop") || $("tool")) return;
   $("ibar-t")!.textContent = msg; yes.hidden = !canInstall; no.textContent = canInstall ? "Not now" : "Got it"; bar.hidden = false;
 }
 async function install() {
   if (!ev) return toast("On iPhone: tap Share, then Add to Home Screen.");
-  ev.prompt(); await ev.userChoice; ev = null;
-  if (bar) bar.hidden = true; if (btn) btn.hidden = true;
+  ev.prompt();
+  const choice = await ev.userChoice;
+  ev = null;
+  if (choice?.outcome === "accepted") {
+    try { localStorage.setItem(INSTALLED_KEY, "1"); } catch {}
+    if (bar) bar.hidden = true; if (btn) btn.hidden = true;
+  }
 }
 addEventListener("beforeinstallprompt", (e) => {
+  if (isInstalled()) return;
   e.preventDefault(); ev = e;
-  if (btn && !standalone) btn.hidden = false;
-  setTimeout(() => showBar("Install Zehnix-PDF to use it offline, like an app.", true), 3000);
-});
-addEventListener("appinstalled", () => { navigator.storage?.persist?.(); ev = null; if (bar) bar.hidden = true; if (btn) btn.hidden = true; });
-if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !standalone) {
   if (btn) btn.hidden = false;
-  setTimeout(() => showBar("To install: tap Share, then Add to Home Screen.", false), 3000);
+  setTimeout(() => showBar("Install Zehnix-PDF to use it offline, like an app.", true), 800);
+});
+addEventListener("appinstalled", () => {
+  navigator.storage?.persist?.();
+  try { localStorage.setItem(INSTALLED_KEY, "1"); } catch {}
+  ev = null; if (bar) bar.hidden = true; if (btn) btn.hidden = true;
+});
+if (/iphone|ipad|ipod/i.test(navigator.userAgent) && !isInstalled()) {
+  if (btn) btn.hidden = false;
+  setTimeout(() => showBar("To install: tap Share, then Add to Home Screen.", false), 800);
 }
 if (btn) btn.onclick = install;
 yes.onclick = install;

@@ -47,7 +47,7 @@ const catLabel: Record<string, string> = {
           <div class="art-grid" aria-hidden="true"></div>
           <span class="art-tag t-l" aria-hidden="true">LOCAL MEMORY</span>
           <span class="art-tag t-r" aria-hidden="true">PDF.JS + WASM</span>
-          <svg viewBox="0 0 560 520" role="img" aria-label="A page being split into two halves">
+          <svg viewBox="0 0 560 520" shape-rendering="geometricPrecision" role="img" aria-label="A page being split into two halves">
             <g id="L">
               <path class="sh" d="M108 42H288V502H108Z" />
               <path class="pg" d="M100 30H280V490H100Z" />
@@ -308,10 +308,10 @@ const catLabel: Record<string, string> = {
     .fig-accent{fill:var(--p-crimson-600);opacity:.85}.fig-line{fill:var(--paper-ln)}
     .ln{stroke:var(--paper-ln);stroke-width:6;stroke-linecap:round;fill:none}.lx{stroke:var(--paper-lx);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
     .chip-sh{fill:rgb(0 0 0/.28)}.chip-bg{fill:var(--acc)}.chip-ic{stroke:var(--acc-ink)}.chip-tx{fill:var(--acc-ink);font-family:var(--ui)}
-    #seam-glow{stroke:var(--p-crimson-500);stroke-width:14;stroke-linecap:round;opacity:.16;transform:scaleY(0);transform-origin:280px 18px}
-    #seam{stroke:var(--acc-ic);stroke-width:3;transform:scaleY(0);transform-origin:280px 22px}
+    #seam-glow{stroke:var(--p-crimson-500);stroke-width:14;stroke-linecap:round;opacity:0;transform:scaleY(0);transform-origin:280px 18px;will-change:transform,opacity}
+    #seam{stroke:var(--acc-ic);stroke-width:3;stroke-linecap:round;transform:scaleY(0);transform-origin:280px 22px;will-change:transform}
     #chip{opacity:0}
-    #L,#R{transform:none}
+    #L,#R,#chip{transform:none;will-change:transform,opacity}
 
     .cue{display:inline-flex;align-items:center;gap:.45rem;position:absolute;left:50%;bottom:.45rem;translate:-50% 0;color:var(--dim);font:600 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
     .cue-line{width:18px;height:1px;background:var(--acc-ic);display:inline-block}
