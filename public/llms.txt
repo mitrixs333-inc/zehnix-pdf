@@ -1,0 +1,47 @@
+# Zehnix-PDF
+
+> Free, offline-first, privacy-first PDF tools that run 100% inside your browser. Files never leave your device — no upload, no account, no watermark, no ads.
+
+Part of [Zehnix Hub](https://zehnix-hub.pages.dev/).
+
+- **Website:** https://zehnix-pdf.pages.dev/
+- **Privacy Guarantee:** Every PDF is opened, processed in local browser memory (via WebAssembly, `pdf-lib`, and `pdfjs-dist`), and saved directly back to your device. Works offline after your first visit as an installable Progressive Web App (PWA).
+- **Pricing:** Free, no signup, no file-size cap imposed by a server (limited only by device memory).
+
+## Flagship Workspace
+
+- [PDF Studio](https://zehnix-pdf.pages.dev/studio): All-in-one browser workspace to edit pages, sign, annotate, redact, stamp, and export PDFs.
+
+## Core Tools
+
+- [Split PDF](https://zehnix-pdf.pages.dev/split): Extract pages, delete pages, cut by custom ranges, or split every N pages with thumbnail selection.
+- [Merge PDF](https://zehnix-pdf.pages.dev/merge): Combine multiple PDFs into one file in any order.
+- [Compress PDF](https://zehnix-pdf.pages.dev/compress): Light, smart (keeps selectable text), aggressive, or target-size compression.
+- [Images to PDF](https://zehnix-pdf.pages.dev/images-to-pdf): Convert JPG, PNG, photos, and screenshots into a single PDF.
+
+## More Tools (Edit, Organize, Convert & Security)
+
+- [Annotate & Fill](https://zehnix-pdf.pages.dev/annotate): Fill PDF forms, add text notes, highlights, freehand ink, and shapes.
+- [Sign PDF](https://zehnix-pdf.pages.dev/sign): Draw, upload, or type your signature and place it on any page.
+- [Numbers and Watermark](https://zehnix-pdf.pages.dev/stamp): Add page numbers, Bates prefixes, or text/logo watermarks.
+- [Organize Pages](https://zehnix-pdf.pages.dev/organize): Reorder, duplicate, rotate, reverse, and delete PDF pages.
+- [Crop PDF](https://zehnix-pdf.pages.dev/crop): Trim page margins visually across one or all pages.
+- [Redact PDF](https://zehnix-pdf.pages.dev/redact): Permanently black out sensitive text and areas by flattening them.
+- [Protect PDF](https://zehnix-pdf.pages.dev/protect): Lock a PDF with AES-256 password encryption locally in the browser.
+- [Unlock PDF](https://zehnix-pdf.pages.dev/unlock): Remove password protection when you know the password.
+- [Metadata Editor](https://zehnix-pdf.pages.dev/metadata): View, edit, or strip hidden PDF document metadata.
+- [PDF to Images](https://zehnix-pdf.pages.dev/pdf-to-images): Render PDF pages as JPG or PNG up to 300 DPI.
+- [PDF to Text](https://zehnix-pdf.pages.dev/pdf-to-text): Extract, copy, or download selectable text from a PDF.
+- [Image Size](https://zehnix-pdf.pages.dev/image-compress): Compress and resize a photo to a target size in KB.
+
+## Additional Guides
+
+- [Delete PDF Pages](https://zehnix-pdf.pages.dev/delete-pdf-pages): Quick guide and launcher to remove unwanted pages privately.
+- [Extract PDF Pages](https://zehnix-pdf.pages.dev/extract-pdf-pages): Quick guide and launcher to pull specific pages into a new PDF.
+- [About and Privacy](https://zehnix-pdf.pages.dev/about): Architecture details explaining how local processing keeps files private.
+
+## Common Questions
+
+- **Are files uploaded?** No. Open your browser Network tab to verify zero file uploads.
+- **Does it work offline?** Yes. Open the site once online and it caches the app locally for airplane-mode use.
+- **Will compression ruin selectable text?** Light and Smart modes keep text sharp and selectable; only Aggressive mode rasterizes pages into images.
